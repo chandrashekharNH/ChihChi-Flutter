@@ -21,6 +21,9 @@ import '../../core/device_profile.dart';
 import '../../core/tv/tv_tappable.dart';
 import '../../core/tv/tv_game_keys.dart';
 import 'turbo_remote_controls.dart';
+import '../../game/scenes/turbo_race_scene.dart';
+import '../../game/scenes/turbo_race_world_3d.dart';
+import 'package:flutter_scene/scene.dart' show SceneView;
 
 /// One race: the 3D-look road, drag-to-steer, the racing HUD, the intro and countdown, pause and results.
 class TurboRaceView extends StatefulWidget {
@@ -38,6 +41,11 @@ class _TurboRaceViewState extends State<TurboRaceView> with WidgetsBindingObserv
   late final AppState _appState = context.read<AppState>();
   double _steerStart = 0;
   ui.Image? _face;
+
+  /// The race's 3D world, once built (null on devices that keep the 2.5D drawing, or if building
+  /// it failed).
+  TurboRaceWorld3D? _world;
+  bool? _use3D;
 
   @override
   void initState() {
@@ -109,7 +117,28 @@ class _TurboRaceViewState extends State<TurboRaceView> with WidgetsBindingObserv
     vm.scene.lowDetail = DeviceProfile.of(context).isLowPower;
     if (vm.scene.lowDetail) vm.scene.renderScale = 0.75;
     _vm = vm;
-    vm.start();
+    _use3D ??= DeviceProfile.of(context).supports3D;
+    _world = null;
+    if (_use3D!) {
+      // Build the 3D world first; the race starts once it is ready. Anything going wrong (no Flutter
+      // GPU on this phone) falls back to the 2.5D drawing for the rest of this visit.
+      vm.scene.world3D = true;
+      final world = TurboRaceWorld3D(vm.scene);
+      world.load().timeout(const Duration(seconds: 12)).then((_) {
+        if (!mounted || _vm != vm) return;
+        setState(() => _world = world);
+        vm.start();
+      }).catchError((Object error) {
+        debugPrint('Turbo Race 3D unavailable, using 2.5D: $error');
+        if (!mounted || _vm != vm) return;
+        _use3D = false;
+        vm.scene.world3D = false;
+        setState(() {});
+        vm.start();
+      });
+    } else {
+      vm.start();
+    }
     if (mounted) setState(() {});
   }
 
@@ -150,7 +179,15 @@ class _TurboRaceViewState extends State<TurboRaceView> with WidgetsBindingObserv
                     vm.setHolding(keepsDriving);
                     vm.setSteer(0);
                   },
-                  child: GameView(key: ObjectKey(vm), scene: vm.scene),
+                  child: Stack(children: [
+                    if (_world case final world?) ...[
+                      Positioned.fill(child: CustomPaint(painter: _SkyPainter(vm.scene))),
+                      Positioned.fill(
+                        child: SceneView(world.scene, key: ObjectKey(world), cameraBuilder: (_) => world.frame()),
+                      ),
+                    ],
+                    if (_world != null || _use3D != true) Positioned.fill(child: GameView(key: ObjectKey(vm), scene: vm.scene)),
+                  ]),
                 )),
               ),
               if (vm.phase != TurboPhase.finished) SafeArea(child: _TurboHUD(vm: vm, language: language)),
@@ -806,4 +843,16 @@ class _TurboRaceResultViewState extends State<TurboRaceResultView> {
       ),
     );
   }
+}
+
+/// The sky behind the 3D world, repainted with the race scene every frame.
+class _SkyPainter extends CustomPainter {
+  _SkyPainter(this.scene) : super(repaint: scene);
+  final TurboRaceScene scene;
+
+  @override
+  void paint(Canvas canvas, Size size) => scene.paintSkyBehind3D(canvas);
+
+  @override
+  bool shouldRepaint(_SkyPainter old) => old.scene != scene;
 }

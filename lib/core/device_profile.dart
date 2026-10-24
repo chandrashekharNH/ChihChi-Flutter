@@ -49,6 +49,12 @@ class DeviceProfile {
   /// Windows, on Amazon devices or on Apple TV: those get the free levels only.
   bool get supportsPurchase => !_webOrWindows && !isAmazon && !isAppleTv;
 
+  /// Turbo Race in real 3D (Flutter GPU): phones and tablets on Android and iOS. TVs, slow
+  /// devices, the web app and Windows keep the 2.5D drawing. `--dart-define=TURBO_3D=false` turns it
+  /// off everywhere.
+  bool get supports3D => _allow3D && !isTv && !isLowPower && !_webOrWindows && !isAppleTv;
+  static const _allow3D = bool.fromEnvironment('TURBO_3D', defaultValue: true);
+
   /// The profile provided at the top of the app; a handheld where none is provided (tests, previews).
   static DeviceProfile of(BuildContext context) {
     try {

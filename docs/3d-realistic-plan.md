@@ -47,6 +47,30 @@ Setup it needs:
   `cd tools/models && npm install && node optimize_car.mjs in.glb out.glb [--ratio 0.25] [--error 0.002]`
   (rivals: `--ratio 0.06 --error 0.012`).
 
+- **3D Turbo Race, first version (2026-12-06, branch `3d/turbo-race`)**:
+  `lib/game/scenes/turbo_race_world_3d.dart` builds the race in real 3D with flutter_scene: textured
+  road (asphalt, grass and paving textures made in code), kerbs, lines, barriers, bridge decks, the
+  start gantry, boost pads (pulsing glow), every piece of scenery `TurboRaceScene` places (houses with
+  roofs, towers with windows lit at sunset, low-poly trees, lamps, traffic lights, parked cars,
+  pillars), sunlight with shadows, fog, and the CarConcept cars (racer colours, wheels that roll and
+  steer, rivals see-through when right behind ChihChi).
+  - `TurboRaceScene` keeps the camera and, with `world3D` on, draws only what sits on top with the
+    same camera: gates, stars, name tags, boost flames, sparks, speed lines, confetti, the gantry
+    banner words. It also paints the sky behind the 3D world (`paintSkyBehind3D`): the engine's sky
+    shader drew black on the Android emulator. The physical sky still lights the scene.
+  - The race's coordinates are right-handed and flutter_scene's left-handed: points are mirrored
+    (x → −x) on the way in.
+  - On: Android and iOS phones and tablets (`DeviceProfile.supports3D`). Off: TVs, low-power devices,
+    web, Windows, or `--dart-define=TURBO_3D=false`. If the world fails to build (no Flutter GPU) or
+    takes over 12 s, the race falls back to the 2.5D drawing.
+  - Flutter GPU is switched on in `AndroidManifest.xml` and `Info.plist`; `hook/build.dart` converts
+    the .glb models at build time (`flutter_scene_generated/` holds the output, never committed).
+  - Checked on the Pixel 9 Pro emulator (`integration_test/turbo_3d_test.dart` drives race 1; screen
+    captured with `adb exec-out screencap`, since the in-app layer capture can't see the 3D view).
+    Still to check on a real phone: frame rate, the look of the shadows, and the iPhone.
+  - Not yet: the child's face in the helmet (the CarConcept car has a closed roof), gates as 3D
+    objects (they are drawn on top, so a building can't hide them), animal drivers.
+
 ## Next steps
 
 1. **3D Turbo Race renderer** (new `lib/game/scenes/turbo_race_3d.dart`), drawing from the

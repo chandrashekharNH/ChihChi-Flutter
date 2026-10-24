@@ -15,11 +15,13 @@ import '../engine/game_scene.dart';
 
 const _up = V3(0, 1, 0);
 
-enum _PropKind { house, tree, bush, tower, parkedCar, lamp, trafficLight, pillar }
+/// A kind of scenery beside the road (also built by the 3D world, `TurboRaceWorld3D`).
+enum TurboPropKind { house, tree, bush, tower, parkedCar, lamp, trafficLight, pillar }
 
-class _Prop {
-  _Prop(this.kind, this.position, this.forward, {this.width = 0, this.height = 0, this.depth = 0, this.color = const Color(0xFFFFFFFF), this.seed = 0});
-  final _PropKind kind;
+/// One piece of scenery: where it stands, which way it faces (towards the road) and its size.
+class TurboProp {
+  TurboProp(this.kind, this.position, this.forward, {this.width = 0, this.height = 0, this.depth = 0, this.color = const Color(0xFFFFFFFF), this.seed = 0});
+  final TurboPropKind kind;
   final V3 position;
   final V3 forward;
   final double width, height, depth;
@@ -28,29 +30,29 @@ class _Prop {
 
   /// How far it reaches from its middle along the ground (a circle around the whole footprint).
   double get reach => switch (kind) {
-        _PropKind.house => math.sqrt(width * width + depth * depth) / 2 + 0.5,
-        _PropKind.tower => math.sqrt(width * width + depth * depth) / 2,
-        _PropKind.tree => 2.6,
-        _PropKind.bush => 1.3,
-        _PropKind.parkedCar => 2.1,
-        _PropKind.lamp => 0.3, // the pole; its arm reaches over the kerb 6 m up
-        _PropKind.trafficLight => 0.5,
-        _PropKind.pillar => 0.9,
+        TurboPropKind.house => math.sqrt(width * width + depth * depth) / 2 + 0.5,
+        TurboPropKind.tower => math.sqrt(width * width + depth * depth) / 2,
+        TurboPropKind.tree => 2.6,
+        TurboPropKind.bush => 1.3,
+        TurboPropKind.parkedCar => 2.1,
+        TurboPropKind.lamp => 0.3, // the pole; its arm reaches over the kerb 6 m up
+        TurboPropKind.trafficLight => 0.5,
+        TurboPropKind.pillar => 0.9,
       };
 
   /// The highest point, roughly.
   double get top => switch (kind) {
-        _PropKind.house => height + 2.6,
-        _PropKind.tree => height + 5,
-        _PropKind.bush => 1.5,
-        _PropKind.parkedCar => 1.6,
-        _PropKind.lamp => 6,
-        _PropKind.trafficLight => 5.7,
+        TurboPropKind.house => height + 2.6,
+        TurboPropKind.tree => height + 5,
+        TurboPropKind.bush => 1.5,
+        TurboPropKind.parkedCar => 1.6,
+        TurboPropKind.lamp => 6,
+        TurboPropKind.trafficLight => 5.7,
         _ => height,
       };
 
-  _Prop placed(V3 at, V3 facing) =>
-      _Prop(kind, at, facing, width: width, height: height, depth: depth, color: color, seed: seed);
+  TurboProp placed(V3 at, V3 facing) =>
+      TurboProp(kind, at, facing, width: width, height: height, depth: depth, color: color, seed: seed);
 }
 
 class _GateView {
@@ -107,6 +109,11 @@ class TurboRaceScene extends GameScene {
   /// Steering for the front wheels (−1…1), set by the ViewModel.
   double steer = 0;
 
+  /// True when a real 3D world (`TurboRaceWorld3D`) is drawn underneath: this scene then draws
+  /// only what sits on top of it (gates, stars, name tags, flames, sparks, confetti) with the same
+  /// camera. Set before the first frame.
+  bool world3D = false;
+
   // Camera
   V3 _camPos = const V3(0, 3, 10);
   V3 _f = const V3(0, 0, -1), _r = const V3(1, 0, 0), _u = _up;
@@ -125,7 +132,7 @@ class TurboRaceScene extends GameScene {
   late final double _fogStart = (race.sky == TurboSky.sunset ? 70 : 95) * _detail;
   late final double _fogEnd = (race.sky == TurboSky.sunset ? 280 : 330) * _detail;
 
-  final List<_Prop> _props = [];
+  final List<TurboProp> _props = [];
   final Map<int, _GateView> _gates = {};
   final Map<int, double> _collecting = {};
   final List<_Confetti> _confetti = [];
@@ -204,7 +211,7 @@ class TurboRaceScene extends GameScene {
         final spot = track.position(d, side * (TurboTrack.halfWidth + 3.4));
         final ground = V3(spot.x, 0, spot.z);
         if (roadDistance(ground, below: 7) >= TurboTrack.halfWidth + 3.0) {
-          _props.add(_Prop(env == TurboEnvironment.busyCity ? _PropKind.trafficLight : _PropKind.lamp, ground,
+          _props.add(TurboProp(env == TurboEnvironment.busyCity ? TurboPropKind.trafficLight : TurboPropKind.lamp, ground,
               track.right(d) * -side));
         }
       }
@@ -217,7 +224,7 @@ class TurboRaceScene extends GameScene {
           final p = track.position(d, side * (TurboTrack.halfWidth - 1));
           final ground = V3(p.x, 0, p.z);
           if (roadDistance(ground, below: c.y - 3) < TurboTrack.halfWidth + 1.5) continue;
-          _props.add(_Prop(_PropKind.pillar, ground, track.forward(d), height: c.y));
+          _props.add(TurboProp(TurboPropKind.pillar, ground, track.forward(d), height: c.y));
         }
       }
     }
@@ -226,21 +233,41 @@ class TurboRaceScene extends GameScene {
   /// Each piece of scenery's ground footprint (centre, radius) and height, for tests. Bridge
   /// pillars are listed apart: they stand under raised road on purpose.
   List<(V3, double, double)> get sceneryFootprints =>
-      [for (final p in _props) if (p.kind != _PropKind.pillar) (p.position, p.reach, p.top)];
-  List<(V3, double)> get pillarFootprints =>
-      [for (final p in _props) if (p.kind == _PropKind.pillar) (p.position, p.height)];
+      [for (final p in _props) if (p.kind != TurboPropKind.pillar) (p.position, p.reach, p.top)];
+  /// Every piece of scenery, for the 3D world.
+  List<TurboProp> get props => List.unmodifiable(_props);
 
-  _Prop? _prop(double roll, SeededRandom g, V3 spot, V3 facing) {
-    _Prop house() => _Prop(_PropKind.house, spot, facing,
+  /// The camera this frame (for the 3D world to match): where it is, the unit direction it looks
+  /// in, and its vertical field of view in radians.
+  V3 get cameraPosition => _camPos;
+  V3 get cameraForward => _f;
+  double get verticalFov => size.isEmpty ? 1 : 2 * math.atan(size.height / 2 / _focal);
+
+  /// How high ChihChi's car is hopping right now (a right answer), in metres.
+  double get playerHop => _hop > 0 ? 0.8 * math.sin((1 - _hop / 0.4) * math.pi) : 0;
+
+  /// How much the view shakes right now (0 = still), and the shake's sideways and up offsets in
+  /// screen points.
+  Offset get shakeOffset {
+    if (_shake <= 0) return Offset.zero;
+    final amount = _shake / 0.35 * 7;
+    return Offset(math.sin(time * 90) * amount, math.cos(time * 77) * amount * 0.6);
+  }
+
+  List<(V3, double)> get pillarFootprints =>
+      [for (final p in _props) if (p.kind == TurboPropKind.pillar) (p.position, p.height)];
+
+  TurboProp? _prop(double roll, SeededRandom g, V3 spot, V3 facing) {
+    TurboProp house() => TurboProp(TurboPropKind.house, spot, facing,
         width: 7 + g.next() * 3,
         depth: 7 + g.next() * 2,
         height: 4.2,
         color: [rgb(1, 0.85, 0.7), rgb(0.75, 0.88, 1), rgb(1, 0.95, 0.75), rgb(0.85, 1, 0.85)][(g.next() * 4).floor() % 4]);
-    _Prop tree() => _Prop(_PropKind.tree, spot, facing, height: 3 + g.next() * 2, color: rgb(0.2, 0.55 + g.next() * 0.15, 0.22));
-    _Prop tower(double minH, double maxH) {
+    TurboProp tree() => TurboProp(TurboPropKind.tree, spot, facing, height: 3 + g.next() * 2, color: rgb(0.2, 0.55 + g.next() * 0.15, 0.22));
+    TurboProp tower(double minH, double maxH) {
       final h = minH + g.next() * (maxH - minH);
       final w = 9 + g.next() * 7;
-      return _Prop(_PropKind.tower, spot, facing,
+      return TurboProp(TurboPropKind.tower, spot, facing,
           width: w,
           depth: w,
           height: h,
@@ -250,7 +277,7 @@ class TurboRaceScene extends GameScene {
 
     switch (race.environment) {
       case TurboEnvironment.suburbs:
-        return roll < 0.45 ? house() : roll < 0.9 ? tree() : _Prop(_PropKind.bush, spot, facing);
+        return roll < 0.45 ? house() : roll < 0.9 ? tree() : TurboProp(TurboPropKind.bush, spot, facing);
       case TurboEnvironment.downtown:
       case TurboEnvironment.sunsetCity:
         return roll < 0.8 ? tower(18, 55) : tree();
@@ -258,7 +285,7 @@ class TurboRaceScene extends GameScene {
         return roll < 0.7
             ? tower(10, 30)
             : roll < 0.85
-                ? _Prop(_PropKind.parkedCar, spot, facing,
+                ? TurboProp(TurboPropKind.parkedCar, spot, facing,
                     color: [rgb(1, 0.23, 0.19), rgb(0, 0.48, 1), rgb(1, 0.8, 0), rgb(0.2, 0.78, 0.35), rgb(1, 1, 1)][(g.next() * 5).floor() % 5])
                 : tree();
       case TurboEnvironment.cityBridge:
@@ -660,13 +687,15 @@ class TurboRaceScene extends GameScene {
     if (size.isEmpty) return;
     final shaking = _shake > 0;
     if (shaking) {
-      final amount = _shake / 0.35 * 7;
       canvas.save();
-      canvas.translate(math.sin(time * 90) * amount, math.cos(time * 77) * amount * 0.6);
+      final shake = shakeOffset;
+      canvas.translate(shake.dx, shake.dy);
     }
-    _drawSky(canvas);
-    _drawRoad(canvas);
-    _drawPads(canvas);
+    if (!world3D) {
+      _drawSky(canvas);
+      _drawRoad(canvas);
+      _drawPads(canvas);
+    }
 
     final items = <(double, void Function())>[];
     void add(V3 at, void Function() draw) {
@@ -676,7 +705,7 @@ class TurboRaceScene extends GameScene {
 
     // Scenery off to the sides of the view can't be seen: skip it before doing any work for it.
     final sideLimit = size.width / 2 / _focal;
-    for (final p in _props) {
+    for (final p in world3D ? const <TurboProp>[] : _props) {
       final c = _cam(p.position);
       if (c.z <= -12 || c.z >= _fogEnd + 40) continue;
       if (c.z > 4 && c.x.abs() > c.z * sideLimit + 14) continue;
@@ -697,7 +726,7 @@ class TurboRaceScene extends GameScene {
     }
     for (var i = simulation.cars.length - 1; i >= 0; i--) {
       final car = simulation.cars[i];
-      add(track.position(car.progress, car.lateral), () => _drawCar(canvas, i, car));
+      add(track.position(car.progress, car.lateral), () => world3D ? _drawCarOverlay(canvas, i, car) : _drawCar(canvas, i, car));
     }
     items.sort((a, b) => b.$1.compareTo(a.$1));
     for (final item in items) {
@@ -720,7 +749,14 @@ class TurboRaceScene extends GameScene {
 
   double get _heading => math.atan2(_f.x, -_f.z);
 
-  void _drawSky(Canvas canvas) {
+  /// The sky alone (gradient, sun, clouds), drawn behind the 3D world: the engine's own sky
+  /// shader draws black on some Android GPUs, and this one always works.
+  void paintSkyBehind3D(Canvas canvas) {
+    if (size.isEmpty) return;
+    _drawSky(canvas, skyOnly: true);
+  }
+
+  void _drawSky(Canvas canvas, {bool skyOnly = false}) {
     final horizon = _horizonY.clamp(-200.0, size.height + 200);
     final skyRect = Rect.fromLTWH(0, 0, size.width, math.max(1, horizon));
     canvas.drawRect(
@@ -743,6 +779,11 @@ class TurboRaceScene extends GameScene {
       for (final (dx, dy, r) in const [(0.0, 0.0, 22.0), (24.0, -8.0, 28.0), (52.0, 0.0, 20.0)]) {
         canvas.drawCircle(Offset(x + dx, y + dy), r, cloud);
       }
+    }
+    if (skyOnly) {
+      // Down to the horizon only; the 3D ground and fog meet it there.
+      canvas.drawRect(Rect.fromLTRB(0, horizon, size.width, size.height), Draw.fill(_horizon));
+      return;
     }
     // Hills or a far skyline, turning with the camera.
     final far = Path()..moveTo(0, size.height);
@@ -856,10 +897,10 @@ class TurboRaceScene extends GameScene {
 
   // Scenery
 
-  void _drawProp(Canvas canvas, _Prop prop) {
+  void _drawProp(Canvas canvas, TurboProp prop) {
     final f = prop.forward;
     switch (prop.kind) {
-      case _PropKind.house:
+      case TurboPropKind.house:
         _box(canvas, prop.position, f, prop.width, prop.height, prop.depth, prop.color, onFace: (face, normal) {
           if ((normal - f).length < 0.01) {
             // A door and two windows on the side facing the road.
@@ -888,16 +929,16 @@ class TurboRaceScene extends GameScene {
           if (normal.dot(_camPos - (a + b + apex) * (1 / 3)) <= 0) continue;
           _poly(canvas, [a, b, apex], _shade(roof, normal));
         }
-      case _PropKind.tree:
+      case TurboPropKind.tree:
         _box(canvas, prop.position, f, 0.6, prop.height, 0.6, rgb(0.45, 0.3, 0.18));
         for (var i = 0; i < 3; i++) {
           final radius = const [2.4, 1.9, 1.4][i];
           final at = prop.position + _up * (prop.height + i * 1.3) + V3(-f.z, 0, f.x) * (i * 0.4 - 0.4);
           _sphere(canvas, at, radius, prop.color);
         }
-      case _PropKind.bush:
+      case TurboPropKind.bush:
         _sphere(canvas, prop.position + _up * 0.6, 1.2, rgb(0.25, 0.6, 0.3), squashY: 0.7);
-      case _PropKind.tower:
+      case TurboPropKind.tower:
         final lit = race.sky == TurboSky.sunset;
         _box(canvas, prop.position, f, prop.width, prop.height, prop.depth, prop.color, onFace: (face, normal) {
           if (normal.y > 0.5) return;
@@ -929,22 +970,22 @@ class TurboRaceScene extends GameScene {
             }
           }
         });
-      case _PropKind.parkedCar:
+      case TurboPropKind.parkedCar:
         _box(canvas, prop.position, V3(-f.z, 0, f.x), 1.8, 0.8, 3.8, prop.color, lift: 0.2);
         _box(canvas, prop.position + V3(-f.z, 0, f.x) * 0.2, V3(-f.z, 0, f.x), 1.5, 0.6, 2, rgb(0.15, 0.15, 0.15), lift: 1.0);
-      case _PropKind.lamp:
+      case TurboPropKind.lamp:
         _box(canvas, prop.position, f, 0.24, 6, 0.24, rgb(0.3, 0.3, 0.3));
         final bulb = prop.position + _up * 5.8 + f * 1.6;
         _box(canvas, prop.position + f * 0.8, f, 0.15, 0.15, 1.8, rgb(0.3, 0.3, 0.3), lift: 5.9);
         _sphere(canvas, bulb, 0.3, race.sky == TurboSky.sunset ? rgb(1, 0.88, 0.6) : rgb(0.9, 0.9, 0.9), glow: race.sky == TurboSky.sunset);
-      case _PropKind.trafficLight:
+      case TurboPropKind.trafficLight:
         _box(canvas, prop.position, f, 0.24, 4.5, 0.24, rgb(0.25, 0.25, 0.25));
         _box(canvas, prop.position, f, 0.6, 1.6, 0.5, rgb(0.12, 0.12, 0.12), lift: 4.1);
         final lights = [rgb(1, 0.23, 0.19), rgb(1, 0.8, 0), rgb(0.2, 0.78, 0.35)];
         for (var i = 0; i < 3; i++) {
           _sphere(canvas, prop.position + _up * (5.4 - i * 0.5) + f * 0.27, 0.18, lights[i], glow: true);
         }
-      case _PropKind.pillar:
+      case TurboPropKind.pillar:
         _box(canvas, prop.position, prop.forward, 1.2, prop.height, 1.2, rgb(0.75, 0.75, 0.78));
     }
   }
@@ -975,6 +1016,15 @@ class TurboRaceScene extends GameScene {
     const span = TurboTrack.halfWidth + 2.4;
     final f = track.forward(0), r = track.right(0);
     final base = track.centre(0);
+    if (world3D) {
+      // The 3D world builds the gantry; only its banner's words are drawn here, on the side facing
+      // the camera.
+      final face = base + _up * 6.2 + f * (f.dot(_camPos - base) >= 0 ? 0.21 : -0.21);
+      final c = _cam(face);
+      if (c.z < _near) return;
+      Draw.text(canvas, '🐼 CHIHCHI TURBO RACE 🏁', _proj(c), 1.4 * _focal / c.z * 0.5);
+      return;
+    }
     final pillar = rgb(0.95, 0.3, 0.25);
     _box(canvas, base + r * -span, f, 0.7, 6.5, 0.7, pillar);
     _box(canvas, base + r * span, f, 0.7, 6.5, 0.7, pillar);
@@ -1281,6 +1331,24 @@ class TurboRaceScene extends GameScene {
       canvas.restore();
     }
 
+    _drawCarOverlay(canvas, index, car, base: base, f: f, faded: faded);
+  }
+
+  /// What is drawn over a car, also over a 3D car: boost flames and a rival's name tag.
+  void _drawCarOverlay(Canvas canvas, int index, TurboCar car, {V3? base, V3? f, bool? faded}) {
+    final racer = TurboRacer.forCar(index);
+    final d = car.progress;
+    base ??= track.position(d, car.lateral) + (index == 0 ? _up * playerHop : V3.zero);
+    if (f == null) {
+      final drift = math.atan(car.lateralVelocity / math.max(car.speed, 4)).clamp(-0.2, 0.2);
+      final tf = track.forward(d), tr = track.right(d);
+      f = (tf * math.cos(drift) + tr * math.sin(drift)).normalized;
+    }
+    final r = V3(-f.z, 0, f.x);
+    final gap = simulation.player.progress - car.progress;
+    faded ??= index > 0 && gap > 0 && gap < 10;
+    V3 at(double x, double y, double z) => base! + r * x + _up * y + f! * z;
+    final paint = racer.paint;
     // Boost flames out of the back: blue core, yellow, orange.
     if (car.boostTime > 0) {
       final flame = _cam(at(0, 0.55, -2.55));

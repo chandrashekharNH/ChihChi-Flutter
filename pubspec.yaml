@@ -61,6 +61,7 @@ dependencies:
   intl: ^0.20.2
   flutter_localizations:
     sdk: flutter
+  flutter_scene: ^0.24.6
 
 dev_dependencies:
   flutter_test:
@@ -98,6 +99,21 @@ flutter:
     - assets/i18n/
     - assets/language_packs/
     - assets/fonts/NotoColorEmoji-LICENSE.txt
+    - flutter_scene_generated/
+    - path: flutter_scene_generated/metal_ios/
+      platforms:
+        - ios
+    - path: flutter_scene_generated/metal_desktop/
+      platforms:
+        - macos
+    - path: flutter_scene_generated/opengl_es_vulkan/
+      platforms:
+        - android
+        - linux
+        - windows
+    - path: flutter_scene_generated/opengl_es/
+      platforms:
+        - web
 
   # To add assets to your application, add an assets section, like this:
   # assets:
