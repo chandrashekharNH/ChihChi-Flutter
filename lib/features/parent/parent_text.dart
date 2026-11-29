@@ -9,7 +9,7 @@ class ParentText {
   static final tryAgain = L("Try Again", key: "Try Again#2");
   static final continueButton = L("Continue");
   static final close = L("Close");
-  static Localized gateQuestion(Object? a, Object? b) => L("What is {0} plus {1}?", args: [a, b]);
+  static Localized gateQuestion(Object? a, Object? b) => L("What is {0} times {1}?", args: [a, b]);
   static final dashboardTitle = L("Parent Dashboard");
   static final journeySubtitle = L("Your child's learning journey");
   static final exitParentZone = L("Exit Parent Zone");

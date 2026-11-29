@@ -54,8 +54,8 @@ class StoreText {
 
 /// Links shown on the purchase screen.
 class StoreLinks {
-  /// TODO before release: replace with ChihChi's own privacy policy page.
-  static final privacyPolicy = Uri.parse('https://example.com/chihchi/privacy');
+  /// ChihChi's public privacy policy (same page as the iOS app and the store listings).
+  static final privacyPolicy = Uri.parse('https://chandrashekharnh.github.io/chihchi-site/privacy.html');
 
   /// Apple's standard licence agreement on iOS; Google Play's terms on Android.
   static Uri get termsOfUse => Platform.isAndroid

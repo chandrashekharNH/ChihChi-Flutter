@@ -137,147 +137,168 @@ class _CharacterStudioViewState extends State<CharacterStudioView> {
     final progress = context.watch<ProgressService>();
     final store = context.watch<PlayerCharacterStore>();
     final name = progress.progress.childName;
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(children: [
+        Semantics(
+          button: true,
+          label: CharacterText.skip.resolve(language),
+          child: GestureDetector(
+            onTap: _close,
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.25), shape: BoxShape.circle),
+              child: const Icon(Icons.close, color: Colors.white),
+            ),
+          ),
+        ),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              name.isEmpty ? CharacterText.myCharacter.resolve(language) : CharacterText.charactersName(name).resolve(language),
+              maxLines: 1,
+              style: kid(22, color: Colors.white),
+            ),
+          ),
+        ),
+        const SizedBox(width: 44),
+      ]),
+    );
+    final preview = Stack(children: [
+      Positioned.fill(
+        child: Semantics(
+          label: CharacterText.myCharacter.resolve(language),
+          child: CharacterSceneView(appearance: _draft, animation: _animation, cue: _cue),
+        ),
+      ),
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: 4,
+        child: Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 6, children: [
+          _chip('🎲 ${CharacterText.surpriseMe.resolve(language)}',
+              () => _update((look) => _copyInto(look, AvatarAppearance.randomLook()))),
+          _chip('📸 ${CharacterText.fromMyPhoto.resolve(language)}', _photo),
+        ]),
+      ),
+    ]);
+    final tabs = SizedBox(
+      height: 60,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        children: [
+          for (final item in _Category.values)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Semantics(
+                button: true,
+                selected: _category == item,
+                child: GestureDetector(
+                  onTap: () {
+                    context.read<AppState>().audioService.playEffect(SoundEffect.buttonTap);
+                    setState(() => _category = item);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    width: 70,
+                    decoration: BoxDecoration(
+                      color: _category == item ? Colors.white : Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text(item.icon, style: const TextStyle(fontSize: 24)),
+                      Text(item.title.resolve(language),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: kid(11, weight: FontWeight.w800, color: _category == item ? _purple : Colors.white)),
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    final options = Expanded(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+        child: Column(children: _options(language, progress)),
+      ),
+    );
+    final actions = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      child: Column(children: [
+        Semantics(
+          button: true,
+          child: GestureDetector(
+            onTap: () {
+              context.read<AppState>().audioService.playEffect(SoundEffect.buttonTap);
+              store.save(_draft);
+              widget.onClose();
+            },
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              decoration: BoxDecoration(
+                color: Colors.green,
+                borderRadius: BorderRadius.circular(40),
+                boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 5, offset: Offset(0, 3))],
+              ),
+              child: Text(CharacterText.useThisCharacter.resolve(language),
+                  textAlign: TextAlign.center, style: kid(22, color: Colors.white)),
+            ),
+          ),
+        ),
+        if (widget.mode == StudioMode.onboarding)
+          _secondary(CharacterText.maybeLater.resolve(language), _close)
+        else if (store.isEnabled)
+          _secondary(CharacterText.turnOff.resolve(language), () {
+            store.turnOff();
+            widget.onClose();
+          })
+        else if (store.hasCharacter)
+          _secondary(CharacterText.turnOn.resolve(language), () {
+            store.turnOn();
+            widget.onClose();
+          }),
+      ]),
+    );
     return Scaffold(
+      // Nothing here takes typing; the parent gate's keyboard must not squeeze the studio below it.
+      resizeToAvoidBottomInset: false,
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(colors: [rgb(0.55, 0.78, 1), rgb(0.72, 0.6, 1)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
         ),
         child: SafeArea(
-          child: Column(children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Row(children: [
-                Semantics(
-                  button: true,
-                  label: CharacterText.skip.resolve(language),
-                  child: GestureDetector(
-                    onTap: _close,
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.25), shape: BoxShape.circle),
-                      child: const Icon(Icons.close, color: Colors.white),
-                    ),
-                  ),
-                ),
+          child: LayoutBuilder(builder: (context, size) {
+            // Wide screens (tablets, phones on their side): the character on the left, the
+            // choices on the right, so neither is squeezed.
+            if (size.maxWidth > size.maxHeight && size.maxWidth >= 600) {
+              return Column(children: [
+                header,
                 Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      name.isEmpty ? CharacterText.myCharacter.resolve(language) : CharacterText.charactersName(name).resolve(language),
-                      maxLines: 1,
-                      style: kid(22, color: Colors.white),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 44),
-              ]),
-            ),
-            SizedBox(
-              height: 300,
-              child: Stack(children: [
-                Positioned.fill(
-                  child: Semantics(
-                    label: CharacterText.myCharacter.resolve(language),
-                    child: CharacterSceneView(appearance: _draft, animation: _animation, cue: _cue),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 4,
-                  child: Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 6, children: [
-                    _chip('🎲 ${CharacterText.surpriseMe.resolve(language)}',
-                        () => _update((look) => _copyInto(look, AvatarAppearance.randomLook()))),
-                    _chip('📸 ${CharacterText.fromMyPhoto.resolve(language)}', _photo),
+                  child: Row(children: [
+                    Expanded(child: preview),
+                    Expanded(child: Column(children: [const SizedBox(height: 10), tabs, options, actions])),
                   ]),
                 ),
-              ]),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 60,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  for (final item in _Category.values)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: Semantics(
-                        button: true,
-                        selected: _category == item,
-                        child: GestureDetector(
-                          onTap: () {
-                            context.read<AppState>().audioService.playEffect(SoundEffect.buttonTap);
-                            setState(() => _category = item);
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 250),
-                            width: 70,
-                            decoration: BoxDecoration(
-                              color: _category == item ? Colors.white : Colors.white.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              Text(item.icon, style: const TextStyle(fontSize: 24)),
-                              Text(item.title.resolve(language),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: kid(11, weight: FontWeight.w800, color: _category == item ? _purple : Colors.white)),
-                            ]),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-                child: Column(children: _options(language, progress)),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-              child: Column(children: [
-                Semantics(
-                  button: true,
-                  child: GestureDetector(
-                    onTap: () {
-                      context.read<AppState>().audioService.playEffect(SoundEffect.buttonTap);
-                      store.save(_draft);
-                      widget.onClose();
-                    },
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      decoration: BoxDecoration(
-                        color: Colors.green,
-                        borderRadius: BorderRadius.circular(40),
-                        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 5, offset: Offset(0, 3))],
-                      ),
-                      child: Text(CharacterText.useThisCharacter.resolve(language),
-                          textAlign: TextAlign.center, style: kid(22, color: Colors.white)),
-                    ),
-                  ),
-                ),
-                if (widget.mode == StudioMode.onboarding)
-                  _secondary(CharacterText.maybeLater.resolve(language), _close)
-                else if (store.isEnabled)
-                  _secondary(CharacterText.turnOff.resolve(language), () {
-                    store.turnOff();
-                    widget.onClose();
-                  })
-                else if (store.hasCharacter)
-                  _secondary(CharacterText.turnOn.resolve(language), () {
-                    store.turnOn();
-                    widget.onClose();
-                  }),
-              ]),
-            ),
-          ]),
+              ]);
+            }
+            // Short phones get a smaller preview so the choices keep their room.
+            final previewHeight = (size.maxHeight * 0.4).clamp(200.0, 300.0);
+            return Column(children: [
+              header,
+              SizedBox(height: previewHeight, child: preview),
+              const SizedBox(height: 10),
+              tabs,
+              options,
+              actions,
+            ]);
+          }),
         ),
       ),
     );
@@ -437,16 +458,17 @@ class _CharacterStudioViewState extends State<CharacterStudioView> {
 
   Widget _cards<T>(List<T> values, T Function(AvatarAppearance) get, void Function(AvatarAppearance, T) set,
       Widget Function(T) label) {
+    final language = context.read<AppState>().language;
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Wrap(spacing: 10, runSpacing: 10, children: [
-        for (final value in values)
+        for (final (index, value) in values.indexed)
           () {
             final selected = get(_draft) == value;
             return Semantics(
               button: true,
               selected: selected,
-              label: value is Enum ? value.name : '$value',
+              label: _optionLabel(value, index, language),
               child: GestureDetector(
                 onTap: () => _update((l) => set(l, value)),
                 child: SizedBox(
@@ -467,6 +489,19 @@ class _CharacterStudioViewState extends State<CharacterStudioView> {
           }(),
       ]),
     );
+  }
+
+  /// What a screen reader says for a card: plain words in English ("Dark brown"); in other
+  /// languages the tab's name and a number ("Haare 2"), which needs no extra translations.
+  String _optionLabel(Object? value, int index, AppLanguage language) {
+    if (language == AppLanguage.english) {
+      if (value is bool) return value ? 'Backpack' : 'No backpack';
+      if (value is Enum) {
+        final words = value.name.replaceAllMapped(RegExp('[A-Z]'), (m) => ' ${m[0]!.toLowerCase()}');
+        return words[0].toUpperCase() + words.substring(1);
+      }
+    }
+    return '${_category.title.resolve(language)} ${index + 1}';
   }
 
   static String _hairIcon(HairStyle s) => switch (s) {

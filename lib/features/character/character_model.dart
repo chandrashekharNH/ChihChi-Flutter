@@ -208,7 +208,16 @@ class CharacterModel {
         break;
     }
     if (look.backpack) {
-      torso.shapes.add(CuboidShape(_v(0, 0.24, -0.25), _v(0.34, 0.36, 0.16), _rotatedHue(_adjusted(cloth, 0.25)), Finish.glossy));
+      // A rounded pack on the back, held on by two straps over the shoulders.
+      final pack = _rotatedHue(_adjusted(cloth, 0.25));
+      torso.shapes.add(SphereShape(_v(0, 0.25, -0.24), 0.19, pack, Finish.glossy, scale: _v(0.95, 1.05, 0.55)));
+      torso.shapes.add(SphereShape(_v(0, 0.17, -0.3), 0.09, _adjusted(pack, -0.12), Finish.matte, scale: _v(1.2, 0.7, 0.45)));
+      final strap = _adjusted(pack, -0.2);
+      for (final side in [-1.0, 1.0]) {
+        final x = side * 0.11;
+        torso.shapes.add(LineShape([_v(x, 0.4, -0.2), _v(x, 0.5, -0.1), _v(x, 0.51, 0.05), _v(x, 0.42, 0.18), _v(x, 0.2, 0.22)],
+            0.035, strap, Finish.matte));
+      }
     }
     // Arms hang from the shoulders; a jersey is sleeveless, a hoodie has long sleeves.
     for (final (j, side) in [(Joint.leftArm, -1.0), (Joint.rightArm, 1.0)]) {
@@ -252,7 +261,7 @@ class CharacterModel {
     face.shapes.add(SphereShape(_v(0, noseY, layout.depth(0, noseY, -0.003)), 0.035, _adjusted(skin, -0.06), Finish.matte,
         scale: _v(layout.noseWidth, layout.noseLength, 1)));
     for (final side in [-1.0, 1.0]) {
-      face.shapes.add(SphereShape(_v(side * 0.2, -0.09, 0.3), 0.055, rgb(1, 0.45, 0.5), Finish.glow,
+      face.shapes.add(SphereShape(_v(side * 0.2, -0.09, 0.28), 0.055, rgb(1, 0.45, 0.5), Finish.glow,
           scale: _v(1, 0.6, 0.3), opacity: 0.45));
     }
     _eyes(face, look, layout, skin, eyes);
@@ -266,7 +275,8 @@ class CharacterModel {
   static void _eyes(Node3D face, AvatarAppearance look, _FaceLayout layout, Color skin, List<Node3D> eyes) {
     for (final side in [-1.0, 1.0]) {
       final x = side * layout.eyeX;
-      final socket = face.add(Node3D(position: _v(x, _FaceLayout.eyeY, layout.depth(x, _FaceLayout.eyeY, -0.018)), isEye: true));
+      // Set a little into the head so the eyes don't stick out past the face when it turns.
+      final socket = face.add(Node3D(position: _v(x, _FaceLayout.eyeY, layout.depth(x, _FaceLayout.eyeY, -0.028)), isEye: true));
       eyes.add(socket);
       final eye = socket.add(Node3D());
       eye.scale = _v(layout.eyeSize, layout.eyeSize, 1);
@@ -387,10 +397,13 @@ class CharacterModel {
         face.shapes.add(SphereShape(_v(0, 0.49, -0.04), 0.08, const Color(0xFFFFFFFF), Finish.matte));
       case Hat.crown:
         final gold = rgb(1, 0.8, 0.2);
-        face.shapes.add(LineShape(_ring(_v(0, 0.42, -0.02), 0.22), 0.1, gold, Finish.glossy, closed: true));
+        // Hair lifts the crown; on a bald head it sits wider and lower, right on the head.
+        final bald = look.hairStyle == HairStyle.none;
+        final y = bald ? 0.31 : 0.42, r = bald ? 0.25 : 0.22;
+        face.shapes.add(LineShape(_ring(_v(0, y, -0.02), r), 0.1, gold, Finish.glossy, closed: true));
         for (var i = 0; i < 5; i++) {
           final angle = i / 5 * 2 * math.pi;
-          final base = _v(math.sin(angle) * 0.22, 0.46, math.cos(angle) * 0.22 - 0.02);
+          final base = _v(math.sin(angle) * r, y + 0.04, math.cos(angle) * r - 0.02);
           face.shapes.add(FrustumShape(base, base + _v(0, 0.12, 0), 0.05, 0.004, gold, Finish.glossy));
         }
       case Hat.bow:

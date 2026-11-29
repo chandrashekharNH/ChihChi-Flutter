@@ -27,31 +27,55 @@ class FirstLaunchFlow extends StatefulWidget {
 class _FirstLaunchFlowState extends State<FirstLaunchFlow> {
   _Step _step = _Step.name;
 
+  /// The character waving on the offer is the one the studio starts from.
+  final _preview = AvatarAppearance.randomLook();
+
+  /// Android back: the studio goes back to the offer, and the offer means "Maybe Later". On the
+  /// name screen back leaves the app as usual (nothing is saved yet).
+  void _back() {
+    switch (_step) {
+      case _Step.name:
+        break;
+      case _Step.offer:
+        widget.onFinished();
+      case _Step.studio:
+        setState(() => _step = _Step.offer);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 350),
-      child: switch (_step) {
-        _Step.name => ChildNameView(key: const ValueKey('name'), onFinished: () => setState(() => _step = _Step.offer)),
-        _Step.offer => CharacterOfferView(
-            key: const ValueKey('offer'),
-            onCreate: () => setState(() => _step = _Step.studio),
-            onLater: widget.onFinished,
-          ),
-        _Step.studio => CharacterStudioView(
-            key: const ValueKey('studio'),
-            mode: StudioMode.onboarding,
-            start: AvatarAppearance.randomLook(),
-            onClose: widget.onFinished,
-          ),
+    return PopScope(
+      canPop: _step == _Step.name,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
       },
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 350),
+        child: switch (_step) {
+          _Step.name => ChildNameView(key: const ValueKey('name'), onFinished: () => setState(() => _step = _Step.offer)),
+          _Step.offer => CharacterOfferView(
+              key: const ValueKey('offer'),
+              preview: _preview,
+              onCreate: () => setState(() => _step = _Step.studio),
+              onLater: widget.onFinished,
+            ),
+          _Step.studio => CharacterStudioView(
+              key: const ValueKey('studio'),
+              mode: StudioMode.onboarding,
+              start: _preview,
+              onClose: widget.onFinished,
+            ),
+        },
+      ),
     );
   }
 }
 
 /// "Great, Charvi! 🎉" — make a character, or play now.
 class CharacterOfferView extends StatefulWidget {
-  const CharacterOfferView({super.key, required this.onCreate, required this.onLater});
+  const CharacterOfferView({super.key, required this.preview, required this.onCreate, required this.onLater});
+  final AvatarAppearance preview;
   final VoidCallback onCreate;
   final VoidCallback onLater;
 
@@ -60,7 +84,7 @@ class CharacterOfferView extends StatefulWidget {
 }
 
 class _CharacterOfferViewState extends State<CharacterOfferView> {
-  final _preview = AvatarAppearance.randomLook();
+  AvatarAppearance get _preview => widget.preview;
 
   @override
   Widget build(BuildContext context) {

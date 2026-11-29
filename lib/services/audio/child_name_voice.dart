@@ -52,19 +52,29 @@ class ChildNameVoiceRecorder extends ChangeNotifier {
   Timer? _autoStop;
   String? _draftPath;
 
+  /// True while `startRecording` is still waiting (player, permission prompt, recorder start).
+  bool _starting = false;
+
+  /// The finger was lifted before recording had really started: stop as soon as it does.
+  bool _stopRequested = false;
+
   void _set(NameRecorderState s) {
     state = s;
     notifyListeners();
   }
 
   Future<void> startRecording() async {
-    if (state == NameRecorderState.recording) return;
-    await _player.stop();
+    if (state == NameRecorderState.recording || _starting) return;
+    _starting = true;
+    _stopRequested = false;
     try {
+      await _player.stop();
       if (!await _recorder.hasPermission()) {
         _set(NameRecorderState.microphoneDenied);
         return;
       }
+      // Released during the permission prompt: the child holds again to record.
+      if (_stopRequested) return;
       final draft = '${Directory.systemTemp.path}/child-name-draft.m4a';
       await _recorder.start(
         const RecordConfig(encoder: AudioEncoder.aacLc, sampleRate: 22050, numChannels: 1),
@@ -76,10 +86,18 @@ class ChildNameVoiceRecorder extends ChangeNotifier {
       _autoStop = Timer(maxDuration, stopRecording);
     } catch (_) {
       _set(NameRecorderState.idle);
+    } finally {
+      _starting = false;
     }
+    // A quick tap: it is shorter than `minimumDuration`, so it is thrown away.
+    if (_stopRequested) await stopRecording();
   }
 
   Future<void> stopRecording() async {
+    if (_starting) {
+      _stopRequested = true;
+      return;
+    }
     final startedAt = _startedAt;
     if (startedAt == null) return;
     _startedAt = null;

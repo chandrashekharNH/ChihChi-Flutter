@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
 
 import 'entitlement_manager.dart';
 import 'premium_access.dart';
@@ -37,10 +39,27 @@ class PurchaseState {
 /// and listens for purchases that arrive later (Ask to Buy approvals, purchases on another
 /// device, refunds). What is unlocked is decided by `EntitlementManager`.
 class StoreManager extends ChangeNotifier {
-  StoreManager(this.entitlements, {InAppPurchase? store}) : _storeOverride = store;
+  StoreManager(
+    this.entitlements, {
+    InAppPurchase? store,
+    Future<void> Function()? appStoreSync,
+    bool? syncsAppStore,
+    this.settleDelay = const Duration(seconds: 2),
+  })  : _storeOverride = store,
+        _appStoreSync = (syncsAppStore ?? Platform.isIOS) ? (appStoreSync ?? _syncAppStore) : null;
 
   final EntitlementManager entitlements;
   final InAppPurchase? _storeOverride;
+
+  /// iOS only: AppStore.sync(), which the Restore button runs first (it may ask for the Apple
+  /// Account password), like the Swift app.
+  final Future<void> Function()? _appStoreSync;
+
+  /// How long purchases reported by a restore are given to arrive through the stream.
+  final Duration settleDelay;
+
+  static Future<void> _syncAppStore() =>
+      InAppPurchase.instance.getPlatformAddition<InAppPurchaseStoreKitPlatformAddition>().sync();
   InAppPurchase get _store => _storeOverride ?? InAppPurchase.instance;
 
   ProductStatus productStatus = ProductStatus.loading;
@@ -70,16 +89,13 @@ class StoreManager extends ChangeNotifier {
         notifyListeners();
         return;
       }
-      // Google Play answers a restore from its own record on the phone, quietly. On iOS a restore
-      // can ask for the Apple Account password, so it waits for the Restore button; unfinished
-      // transactions still arrive through the purchase stream.
-      if (Platform.isAndroid) {
-        try {
-          await _queryOwned();
-        } catch (_) {
-          entitlements.settleWithoutAnswer();
-        }
-      } else {
+      // Both stores answer this quietly from the device's own record (Google Play's purchase
+      // cache; StoreKit 2's Transaction.currentEntitlements, which works offline and never asks
+      // for a password). So a purchase made on another device unlocks this one, and a refunded
+      // one locks again, without the Restore button.
+      try {
+        await _queryOwned();
+      } catch (_) {
         entitlements.settleWithoutAnswer();
       }
       await loadProducts();
@@ -96,7 +112,7 @@ class StoreManager extends ChangeNotifier {
     _owned.clear();
     await _store.restorePurchases().timeout(_wait);
     // Restored purchases arrive through the stream; give them a moment.
-    await Future<void>.delayed(const Duration(seconds: 2));
+    await Future<void>.delayed(settleDelay);
     await entitlements.storeAnswered(_owned.toList());
   }
 
@@ -136,17 +152,21 @@ class StoreManager extends ChangeNotifier {
   Future<void> restore() async {
     _set(const PurchaseState(PurchaseStatusKind.restoring));
     try {
-      _owned.clear();
-      await _store.restorePurchases().timeout(_wait);
-      await Future<void>.delayed(const Duration(seconds: 2));
-      if (_owned.isNotEmpty || entitlements.isPremium) {
-        if (_owned.isNotEmpty) await entitlements.storeAnswered(_owned.toList());
-        _set(const PurchaseState(PurchaseStatusKind.restored));
-      } else {
-        // Google Play's answer is complete; on iOS an empty restore also means nothing is owned.
-        await entitlements.storeAnswered(const []);
-        _set(const PurchaseState(PurchaseStatusKind.nothingToRestore));
-      }
+      // No timeout here: the Apple Account sign-in sheet may be up.
+      await _appStoreSync?.call();
+    } on PlatformException catch (e) {
+      final cancelled = '${e.details}'.contains('userCancelled');
+      _set(cancelled ? PurchaseState.idle : const PurchaseState(PurchaseStatusKind.failed, PurchaseFailure.network));
+      return;
+    } catch (_) {
+      _set(const PurchaseState(PurchaseStatusKind.failed, PurchaseFailure.network));
+      return;
+    }
+    try {
+      // The store's answer is complete on both platforms: nothing owned means a cached purchase
+      // was refunded, so it locks again (as in the Swift app).
+      await _queryOwned();
+      _set(PurchaseState(entitlements.isPremium ? PurchaseStatusKind.restored : PurchaseStatusKind.nothingToRestore));
     } catch (_) {
       _set(const PurchaseState(PurchaseStatusKind.failed, PurchaseFailure.network));
     }

@@ -186,6 +186,8 @@ class _ChildNameViewState extends State<ChildNameView> with SingleTickerProvider
         autocorrect: false,
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => _save(),
+        // Scroll far enough that "Let's Play!" below the field stays above the keyboard.
+        scrollPadding: const EdgeInsets.only(bottom: 140),
         style: kid(24, weight: FontWeight.w700, color: Colors.black87),
         decoration: InputDecoration(
           counterText: '',

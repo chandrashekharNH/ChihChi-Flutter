@@ -9,19 +9,22 @@ import '../../core/app_state.dart';
 import 'parent_components.dart';
 import 'parent_text.dart';
 
-/// A simple addition question that keeps young children out of the Parent Zone. A new question is
-/// made for every attempt; only the two numbers are kept.
+/// A multiplication question (a two-digit number times a single digit) that keeps young children
+/// out of the Parent Zone, as Apple's Kids Category asks. A new question is made for every attempt;
+/// only the two numbers are kept.
 class ParentGateChallenge {
   const ParentGateChallenge(this.lhs, this.rhs);
   final int lhs, rhs;
 
-  /// Sums from 9 to 21, so the answer is usually two digits.
+  /// 12–19 times 3–9: answers from 36 to 171.
   static ParentGateChallenge random([math.Random? r]) {
     final g = r ?? math.Random();
-    return ParentGateChallenge(5 + g.nextInt(8), 4 + g.nextInt(6));
+    return ParentGateChallenge(12 + g.nextInt(8), 3 + g.nextInt(7));
   }
 
-  bool accepts(String input) => int.tryParse(input.trim()) == lhs + rhs;
+  int get answer => lhs * rhs;
+
+  bool accepts(String input) => int.tryParse(input.trim()) == answer;
 
   @override
   bool operator ==(Object other) => other is ParentGateChallenge && other.lhs == lhs && other.rhs == rhs;
@@ -161,7 +164,7 @@ class _ParentGateViewState extends State<ParentGateView> {
                 Semantics(
                   label: ParentText.gateQuestion(_challenge.lhs, _challenge.rhs).resolve(language),
                   excludeSemantics: true,
-                  child: Text('${_challenge.lhs} + ${_challenge.rhs} = ?',
+                  child: Text('${_challenge.lhs} × ${_challenge.rhs} = ?',
                       style: theme.textTheme.displaySmall?.copyWith(
                           fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()])),
                 ),

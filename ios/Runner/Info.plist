@@ -2,14 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>NSCameraUsageDescription</key>
-	<string>ChihChi uses the camera in AR Explorer to turn your surroundings into a learning adventure, to turn your photos into puzzles, and, if you choose, to suggest colours for your game character from one photo. Camera pictures stay on this device and are never saved or uploaded.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>ChihChi records your child saying their name, so games can greet them in their own voice. The recording stays on this device.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>ChihChi can use your rough location once, to put your own language at the top of the language list. Only the state is remembered; your location is never saved or shared.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>ChihChi lets you choose a photo to turn into a picture puzzle. The photo is used only while playing and is never saved or shared.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
@@ -32,8 +24,18 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>ChihChi uses the camera in AR Explorer to turn your surroundings into a learning adventure, to turn your photos into puzzles, and, if you choose, to suggest colours for your game character from one photo. Camera pictures stay on this device and are never saved or uploaded.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>ChihChi can use your rough location once, to put your own language at the top of the language list. Only the state is remembered; your location is never saved or shared.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>ChihChi records your child saying their name, so games can greet them in their own voice. The recording stays on this device.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>ChihChi lets you choose a photo to turn into a picture puzzle. The photo is used only while playing and is never saved or shared.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

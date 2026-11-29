@@ -1,2 +1,5 @@
 #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
 #include "Generated.xcconfig"
+
+// ML Kit has no arm64 simulator slice: simulator builds are x86_64 (Rosetta).
+EXCLUDED_ARCHS[sdk=iphonesimulator*] = arm64

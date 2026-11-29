@@ -60,6 +60,6 @@ Update this file after each batch.
   ~/Library/Caches/ChihChiFlutterBuild; keep it that way.
 - ML Kit has no arm64 iOS-simulator build and iOS 26 simulators can't run x86_64 apps: test iOS on a real iPhone,
   or use the Android emulator (`flutter emulators --launch Pixel_9_Pro`).
-- App id is CSOrg.com.ChihChi on both iOS and Android (same as the iOS app; user decision 2026-10-22). The Kotlin namespace stays com.chihchi.chihchi.
+- App id is com.cyes.chihchi on both iOS and Android (changed from CSOrg.com.ChihChi before first store release, user decision 2026-11-28). The Kotlin namespace stays com.chihchi.chihchi.
 - New English-only lines (need translating): Android/Google Play variants in StoreText and ParentPlatformText.
 - test/visual/render_character_test.dart renders sample characters to PNG (`--dart-define=OUT=dir`).
