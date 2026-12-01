@@ -118,7 +118,12 @@ class TvFocusRing extends StatelessWidget {
         position: DecorationPosition.background,
         decoration: BoxDecoration(
           borderRadius: shape,
-          boxShadow: visible ? [BoxShadow(color: ringColor.withValues(alpha: 0.75), blurRadius: 22, spreadRadius: 3)] : null,
+          // The soft glow is a blur; a slow TV gets a solid outer ring instead.
+          boxShadow: !visible
+              ? null
+              : DeviceProfile.of(context).isLowPower
+                  ? [const BoxShadow(color: ringColor, spreadRadius: 5)]
+                  : [BoxShadow(color: ringColor.withValues(alpha: 0.75), blurRadius: 22, spreadRadius: 3)],
         ),
         child: DecoratedBox(
           position: DecorationPosition.foreground,

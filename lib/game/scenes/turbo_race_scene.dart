@@ -81,8 +81,13 @@ class TurboRaceScene extends GameScene {
   double introProgress = 0;
 
   static const _near = 0.3;
-  late final double _fogStart = race.sky == TurboSky.sunset ? 70 : 95;
-  late final double _fogEnd = race.sky == TurboSky.sunset ? 280 : 330;
+  /// Slow TVs: see about half as far and draw the road in coarser pieces, so each frame has about
+  /// half the shapes. Set before the first frame.
+  bool lowDetail = false;
+  double get _detail => lowDetail ? 0.55 : 1.0;
+
+  late final double _fogStart = (race.sky == TurboSky.sunset ? 70 : 95) * _detail;
+  late final double _fogEnd = (race.sky == TurboSky.sunset ? 280 : 330) * _detail;
 
   final List<_Prop> _props = [];
   final Map<int, _GateView> _gates = {};
@@ -223,7 +228,7 @@ class TurboRaceScene extends GameScene {
     final car = simulation.player;
     final p = _screen(track.position(car.progress, car.lateral) + const V3(0, 2, 0));
     final origin = p ?? Offset(size.width / 2, size.height * 0.6);
-    for (var i = 0; i < 140; i++) {
+    for (var i = 0; i < (lowDetail ? 50 : 140); i++) {
       final a = -math.pi / 2 + (_random.nextDouble() - 0.5) * 1.9;
       final speed = 300 + _random.nextDouble() * 500;
       _confetti.add(_Confetti(origin, Offset(math.cos(a), math.sin(a)) * speed,
@@ -482,7 +487,7 @@ class TurboRaceScene extends GameScene {
   }
 
   void _drawRoad(Canvas canvas) {
-    const step = 4.0;
+    final step = lowDetail ? 6.0 : 4.0;
     final count = (track.length / step).floor();
     final segments = <(double, double)>[];
     for (var i = 0; i < count; i++) {

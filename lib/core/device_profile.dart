@@ -8,7 +8,7 @@ import 'package:provider/provider.dart';
 /// Read once at start-up; screens ask `supportsCamera` / `supportsMicrophone`, not `isTv`,
 /// so the rules for what a TV can do live here only.
 class DeviceProfile {
-  const DeviceProfile({required this.isTv});
+  const DeviceProfile({required this.isTv, this.isLowPower = false});
 
   /// A phone or tablet: every feature.
   static const handheld = DeviceProfile(isTv: false);
@@ -17,6 +17,10 @@ class DeviceProfile {
 
   /// Android TV / Google TV (and later other TVs).
   final bool isTv;
+
+  /// An older or smaller TV: the app uses its lighter look (no moving backgrounds or live blur).
+  /// Only ever true on a TV.
+  final bool isLowPower;
 
   /// AR Explorer, My Photo Puzzle and "From my photo" need a camera the child can point.
   bool get supportsCamera => !isTv;
@@ -38,7 +42,9 @@ class DeviceProfile {
     if (!Platform.isAndroid) return handheld;
     try {
       final isTv = await _channel.invokeMethod<bool>('isTv') ?? false;
-      return DeviceProfile(isTv: isTv);
+      if (!isTv) return handheld;
+      final lowPower = await _channel.invokeMethod<bool>('isLowPower') ?? false;
+      return DeviceProfile(isTv: true, isLowPower: lowPower);
     } on PlatformException {
       return handheld;
     } on MissingPluginException {

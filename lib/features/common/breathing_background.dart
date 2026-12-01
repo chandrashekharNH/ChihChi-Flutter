@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/device_profile.dart';
+
 /// The app's multi-colour background: soft rainbow colours that slowly drift and "breathe"
 /// (gently brighten and dim). Still when the system asks for reduced motion.
 class BreathingBackground extends StatefulWidget {
@@ -37,7 +39,11 @@ class _BreathingBackgroundState extends State<BreathingBackground> with SingleTi
         animation: _clock,
         builder: (context, _) {
           final time = still ? 0.0 : _clock.value * 3600;
-          return CustomPaint(painter: _MeshPainter(time, widget.cycle), size: Size.infinite);
+          // A slow TV can't afford ten full-screen colour layers per frame: one gradient instead.
+          final painter = DeviceProfile.of(context).isLowPower
+              ? _SimpleGradientPainter(time, widget.cycle)
+              : _MeshPainter(time, widget.cycle);
+          return CustomPaint(painter: painter, size: Size.infinite);
         },
       ),
     );
@@ -93,4 +99,32 @@ class _MeshPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MeshPainter old) => old.time != time;
+}
+
+/// The same rainbow colours as [_MeshPainter] in a single diagonal gradient (one fill, not ten).
+class _SimpleGradientPainter extends CustomPainter {
+  _SimpleGradientPainter(this.time, this.cycle);
+  final double time;
+  final double cycle;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final phase = time / cycle;
+    Color colour(int index) =>
+        HSVColor.fromAHSV(1, ((phase + index * 0.09) % 1) * 360, 0.62, 0.86).toColor();
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [colour(0), colour(4), colour(8)],
+        ).createShader(rect),
+    );
+    canvas.drawRect(rect, Paint()..color = Colors.black.withValues(alpha: 0.08));
+  }
+
+  @override
+  bool shouldRepaint(_SimpleGradientPainter old) => old.time != time;
 }

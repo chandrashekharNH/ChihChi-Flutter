@@ -30,14 +30,18 @@ class RouteMapTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final top = MediaQuery.of(context).padding.top;
     // Phones and tablets: 16 from the edge as always; TVs: their safe margin.
-    final side = DeviceProfile.of(context).isTv ? MediaQuery.of(context).padding.left : 16.0;
+    final device = DeviceProfile.of(context);
+    final side = device.isTv ? MediaQuery.of(context).padding.left : 16.0;
+    // A live blur of the moving map is too much for a slow TV: there the glass is a plain tint.
+    final glass = device.isLowPower ? Colors.black.withValues(alpha: 0.28) : Colors.white.withValues(alpha: 0.18);
     return ClipRect(
       child: BackdropFilter(
+        enabled: !device.isLowPower,
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Container(
           padding: EdgeInsets.fromLTRB(side, top + 8, side, 8),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.18),
+            color: glass,
             border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.25), width: 0.5)),
             boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 8, offset: Offset(0, 3))],
           ),

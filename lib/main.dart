@@ -177,7 +177,7 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
             textDirection: appState.language.isRightToLeft ? TextDirection.rtl : TextDirection.ltr,
             child: AnnotatedRegion<SystemUiOverlayStyle>(
               value: SystemUiOverlayStyle.light,
-              child: widget.device.isTv ? _TvRoot(child: child!) : child!,
+              child: widget.device.isTv ? _TvRoot(lowPower: widget.device.isLowPower, child: child!) : child!,
             ),
           ),
           home: _needsChildName
@@ -200,15 +200,21 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
 }
 
 /// What a TV needs around the whole app:
-/// - Some TVs crop the picture's edges, so the safe area grows to Google's TV margins (48 × 27 dp);
+/// - A TV gives apps a short 960 × 540 screen; the app's screens were made for tall phones and got
+///   cut off. On a TV the app is laid out on a 1280 × 720 canvas and scaled to fit, so every screen
+///   has a third more room (cards and buttons fit) and still fills the TV.
+/// - Some TVs crop the picture's edges, so the safe area grows to Google's 5% TV margins;
 ///   the app's own SafeAreas then keep buttons and text in view while backgrounds fill the screen.
+/// - On older, slower TVs the app's existing Reduce Motion look is used (no moving backgrounds).
 /// - A new screen starts with nothing chosen, so the first remote press chooses its first button
 ///   (instead of doing nothing or only scrolling).
 class _TvRoot extends StatelessWidget {
-  const _TvRoot({required this.child});
+  const _TvRoot({required this.child, this.lowPower = false});
   final Widget child;
+  final bool lowPower;
 
-  static const _margins = EdgeInsets.symmetric(horizontal: 48, vertical: 27);
+  /// The height the app is laid out for on a TV.
+  static const _canvasHeight = 720.0;
 
   static final _remoteKeys = {
     LogicalKeyboardKey.arrowUp,
@@ -229,23 +235,33 @@ class _TvRoot extends StatelessWidget {
     return scope.nextFocus() ? KeyEventResult.handled : KeyEventResult.ignored;
   }
 
-  static EdgeInsets _atLeast(EdgeInsets e) => EdgeInsets.fromLTRB(
-        e.left < _margins.left ? _margins.left : e.left,
-        e.top < _margins.top ? _margins.top : e.top,
-        e.right < _margins.right ? _margins.right : e.right,
-        e.bottom < _margins.bottom ? _margins.bottom : e.bottom,
+  static EdgeInsets _atLeast(EdgeInsets e, EdgeInsets margins) => EdgeInsets.fromLTRB(
+        e.left < margins.left ? margins.left : e.left,
+        e.top < margins.top ? margins.top : e.top,
+        e.right < margins.right ? margins.right : e.right,
+        e.bottom < margins.bottom ? margins.bottom : e.bottom,
       );
 
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
+    final scale = media.size.height > _canvasHeight ? 1.0 : media.size.height / _canvasHeight;
+    final canvas = media.size / scale;
+    final margins = EdgeInsets.symmetric(horizontal: canvas.width * 0.05, vertical: canvas.height * 0.05);
+    final data = media.copyWith(
+      size: canvas,
+      padding: _atLeast(media.padding / scale, margins),
+      viewPadding: _atLeast(media.viewPadding / scale, margins),
+      disableAnimations: media.disableAnimations || lowPower,
+    );
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
       onKeyEvent: _chooseFirstButton,
-      child: MediaQuery(
-        data: media.copyWith(padding: _atLeast(media.padding), viewPadding: _atLeast(media.viewPadding)),
-        child: child,
+      child: FittedBox(
+        fit: BoxFit.fill,
+        alignment: Alignment.topLeft,
+        child: SizedBox.fromSize(size: canvas, child: MediaQuery(data: data, child: child)),
       ),
     );
   }

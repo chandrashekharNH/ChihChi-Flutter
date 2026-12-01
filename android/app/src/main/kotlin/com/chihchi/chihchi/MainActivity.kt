@@ -1,9 +1,11 @@
 package com.chihchi.chihchi
 
+import android.app.ActivityManager
 import android.app.UiModeManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.os.Build
 import android.view.InputDevice
 import android.view.MotionEvent
 import io.flutter.embedding.android.FlutterActivity
@@ -20,6 +22,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "chihchi/device").setMethodCallHandler { call, result ->
             when (call.method) {
                 "isTv" -> result.success(isTv())
+                "isLowPower" -> result.success(isLowPower())
                 else -> result.notImplemented()
             }
         }
@@ -41,6 +44,17 @@ class MainActivity : FlutterActivity() {
             }
         }
         return super.dispatchGenericMotionEvent(event)
+    }
+
+    /**
+     * Older or smaller TVs (under 3 GB of memory, or older than Android 9) struggle with the app's
+     * full-screen effects, so the app turns on its lighter look there.
+     */
+    private fun isLowPower(): Boolean {
+        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false
+        if (activityManager.isLowRamDevice) return true
+        val memory = ActivityManager.MemoryInfo().also { activityManager.getMemoryInfo(it) }
+        return memory.totalMem < 3L * 1024 * 1024 * 1024 || Build.VERSION.SDK_INT < Build.VERSION_CODES.P
     }
 
     /** Android TV / Google TV: the TV UI mode, or a device that declares the leanback feature. */

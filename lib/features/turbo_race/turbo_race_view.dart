@@ -16,6 +16,7 @@ import 'turbo_race_content.dart';
 import 'turbo_race_progress_store.dart';
 import 'turbo_race_text.dart';
 import 'turbo_race_view_model.dart';
+import '../../core/device_profile.dart';
 import '../../core/tv/tv_tappable.dart';
 import '../../core/tv/tv_game_keys.dart';
 import 'turbo_remote_controls.dart';
@@ -104,6 +105,7 @@ class _TurboRaceViewState extends State<TurboRaceView> with WidgetsBindingObserv
     )..addListener(_changed);
     vm.scene.playerFace = _face;
     vm.scene.reduceMotion = context.read<ProgressService>().progress.reducedMotion;
+    vm.scene.lowDetail = DeviceProfile.of(context).isLowPower;
     _vm = vm;
     vm.start();
     if (mounted) setState(() {});
@@ -306,7 +308,8 @@ class _TurboHUD extends StatelessWidget {
         IgnorePointer(
           child: vm.showsHoldHint && (vm.phase == TurboPhase.racing || vm.phase == TurboPhase.countdown)
               ? _HoldHint(text: TurboRaceText.holdToDrive.resolve(language))
-              : vm.phase == TurboPhase.racing && vm.isHolding && !vm.hasSteered
+              // "Hold and slide" is a touch tip; a TV steers with the remote.
+              : vm.phase == TurboPhase.racing && vm.isHolding && !vm.hasSteered && !DeviceProfile.of(context).isTv
                   ? Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(30)),
