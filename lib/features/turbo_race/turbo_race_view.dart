@@ -9,6 +9,7 @@ import '../../core/app_state.dart';
 import '../../core/ui/kid_text.dart';
 import '../../domain/models/app_language.dart';
 import '../../game/engine/game_scene.dart';
+import '../../services/audio/music_synthesizer.dart';
 import '../../services/progress/progress_service.dart';
 import '../character/player_character_store.dart';
 import '../character/player_marker.dart';
@@ -43,7 +44,7 @@ class _TurboRaceViewState extends State<TurboRaceView> with WidgetsBindingObserv
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    _appState.audioService.startBackgroundMusic();
+    _appState.audioService.startBackgroundMusic(tune: MusicTune.race);
     _loadFace();
     _startAttempt();
   }

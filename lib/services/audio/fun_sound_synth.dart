@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 /// Cartoon sound effects, synthesized — no audio files required.
-enum FunSound { pew, pop, tada, fanfare, wahWah, boing, honk, squeak, whoosh, giggle, crunch, screech, vroom }
+enum FunSound { pew, pop, tada, fanfare, wahWah, boing, honk, squeak, whoosh, giggle, crunch, screech, vroom, victory }
 
 enum _Wave { sine, square, triangle, saw }
 
@@ -66,6 +66,8 @@ class FunSoundSynth {
         return _screech();
       case FunSound.vroom:
         return _vroom();
+      case FunSound.victory:
+        return _victory();
     }
   }
 
@@ -122,6 +124,50 @@ class FunSoundSynth {
       out[i] = (engine * 0.3 + filtered * 1.2) * shape;
     }
     return out;
+  }
+
+  /// The finish: a quick rising fanfare over drum hits, ending on a big bright chord.
+  static List<double> _victory() {
+    const step = 0.11;
+    final total = (2.6 * sampleRate).toInt();
+    final out = List<double>.filled(total, 0);
+    void note(double hz, double at, double length, double volume) {
+      final start = (at * sampleRate).toInt();
+      final count = (length * sampleRate).toInt();
+      for (var i = 0; i < count && start + i < total; i++) {
+        final t = i / sampleRate;
+        final env = math.min(1, t / 0.006) * math.exp(-t * (length > 0.5 ? 1.6 : 7)) * math.min(1, (length - t) / 0.05);
+        out[start + i] += (math.sin(2 * math.pi * hz * t) + 0.4 * _wave(_Wave.square, (hz * t) % 1) * 0.5 +
+                0.25 * math.sin(4 * math.pi * hz * t)) *
+            env *
+            volume;
+      }
+    }
+
+    void kick(double at) {
+      final start = (at * sampleRate).toInt();
+      var phase = 0.0;
+      for (var i = 0; i < (0.25 * sampleRate).toInt() && start + i < total; i++) {
+        final t = i / sampleRate;
+        phase += (45 + 80 * math.exp(-t * 28)) / sampleRate;
+        out[start + i] += math.sin(2 * math.pi * phase) * math.exp(-t * 10) * 0.35;
+      }
+    }
+
+    const run = [392.0, 523.25, 659.25, 783.99, 659.25, 783.99];
+    for (var i = 0; i < run.length; i++) {
+      note(run[i], i * step, step * 1.4, 0.2);
+    }
+    final hit = run.length * step;
+    for (final at in [0.0, step * 2, step * 4, hit]) {
+      kick(at);
+    }
+    // The last chord: C major, ringing out.
+    for (final hz in const [523.25, 659.25, 783.99, 1046.5]) {
+      note(hz, hit, 1.9, 0.12);
+    }
+    final peak = out.fold<double>(0, (m, v) => math.max(m, v.abs()));
+    return peak > 0.9 ? [for (final v in out) v * 0.9 / peak] : out;
   }
 
   /// One second of steady engine hum at `hz` (a whole number, so the second loops without a click).

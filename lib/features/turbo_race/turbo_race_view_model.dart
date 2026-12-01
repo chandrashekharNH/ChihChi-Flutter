@@ -11,6 +11,7 @@ import '../../services/audio/engine_sound.dart';
 import '../../services/audio/fun_sound_player.dart';
 import '../../services/audio/fun_sound_synth.dart';
 import '../../services/audio/kids_speech_service.dart';
+import '../../services/audio/music_synthesizer.dart';
 import '../../services/progress/progress_service.dart';
 import '../../services/reward/reward_service.dart';
 import 'turbo_race_content.dart';
@@ -138,6 +139,8 @@ class TurboRaceViewModel extends ChangeNotifier {
     phase = TurboPhase.intro;
     _phaseTime = 0;
     scene.introMode = true;
+    // The race theme (again, after a finish).
+    _audio.startBackgroundMusic(tune: MusicTune.race);
     _speech.speakLine(TurboRaceText.goingTo(race.destination.name(language)).resolve(language), language);
     _changed();
   }
@@ -395,7 +398,9 @@ class TurboRaceViewModel extends ChangeNotifier {
       finishOrder: simulation.standings,
     );
     scene.celebrate();
-    _play(place == 1 ? FunSound.fanfare : FunSound.tada);
+    // The race music stops for the finish jingle.
+    _audio.stopBackgroundMusic();
+    _play(place <= 3 ? FunSound.victory : FunSound.tada);
     final line = place == 1
         ? '${TurboRaceText.finish.resolve(language)} ${TurboRaceText.place(1).resolve(language)}'
         : '${TurboRaceText.greatTry.resolve(language)} ${TurboRaceText.retryLine(race.number + place).resolve(language)}';

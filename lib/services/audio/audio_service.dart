@@ -28,8 +28,17 @@ class AudioService extends ChangeNotifier {
 
   AudioPlayer? _player;
   String? _loadedPath;
-  GameMusicTrack? _loadedTrack;
+  String? _loadedTrack;
+
+  /// A game's own tune (Turbo Race's race theme), played instead of the chosen one while it lasts.
+  MusicTune? _gameTune;
+
+  /// What plays now: a game's own tune, or the tune chosen in the Parent Zone.
+  MusicTune get _tune => (_isPreviewing ? null : _gameTune) ?? _musicTrack.tune;
   bool _loading = false;
+
+  /// Tunes already made this run (each takes a moment to make), by id.
+  final Map<String, String> _made = {};
 
   /// A game screen currently wants music (the setting alone is not enough).
   bool _wantsMusic = false;
@@ -67,20 +76,29 @@ class AudioService extends ChangeNotifier {
   set musicTrack(GameMusicTrack value) {
     if (value == _musicTrack) return;
     _musicTrack = value;
-    _loadedPath = null;
-    _loadedTrack = null;
-    _isPlaying = false;
-    _player?.stop();
+    _swapTune();
     _playIfReady();
     notifyListeners();
   }
 
   // MARK: - Music
 
-  void startBackgroundMusic() {
+  /// Starts the music for a game: its own `tune` if it has one, else the chosen tune.
+  void startBackgroundMusic({MusicTune? tune}) {
+    if (tune?.id != _gameTune?.id) {
+      _gameTune = tune;
+      _swapTune();
+    }
     if (!_musicEnabled) return;
     _wantsMusic = true;
     _playIfReady();
+  }
+
+  /// Forget the tune that was playing; the next play makes and starts the new one.
+  void _swapTune() {
+    if (_loadedTrack == _tune.id) return;
+    _isPlaying = false;
+    _player?.stop();
   }
 
   void stopBackgroundMusic() {
@@ -92,6 +110,7 @@ class AudioService extends ChangeNotifier {
   /// is open or music is switched off.
   void previewMusic(GameMusicTrack track) {
     _isPreviewing = true;
+    _swapTune();
     if (track == _musicTrack) {
       _playIfReady();
     } else {
@@ -101,12 +120,13 @@ class AudioService extends ChangeNotifier {
 
   void endMusicPreview() {
     _isPreviewing = false;
+    _swapTune();
     if (!_shouldPlay) _halt();
   }
 
   Future<void> _playIfReady() async {
     if (!_shouldPlay) return;
-    if (_loadedPath == null || _loadedTrack != _musicTrack) {
+    if (_loadedPath == null || _loadedTrack != _tune.id) {
       await _load();
       return;
     }
@@ -131,20 +151,20 @@ class AudioService extends ChangeNotifier {
   Future<void> _load() async {
     if (_loading) return;
     _loading = true;
-    final track = _musicTrack;
+    final tune = _tune;
     try {
-      final samples = await compute(MusicSynthesizer.generate, track);
-      final path = await SoundFiles.write('music_${track.name}', samples, MusicSynthesizer.sampleRate);
+      final path = _made[tune.id] ??= await SoundFiles.write(
+          'music_${tune.id}', await compute(MusicSynthesizer.generate, tune), MusicSynthesizer.sampleRate);
       // A different tune may have been picked while this one was being made.
-      if (track == _musicTrack) {
+      if (tune.id == _tune.id) {
         _loadedPath = path;
-        _loadedTrack = track;
+        _loadedTrack = tune.id;
       }
     } catch (_) {
       // No music rather than a crash.
     }
     _loading = false;
-    if (_loadedTrack == _musicTrack) {
+    if (_loadedTrack == _tune.id) {
       _playIfReady();
     } else if (_shouldPlay) {
       _load();
