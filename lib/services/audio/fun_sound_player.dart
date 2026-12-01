@@ -3,11 +3,15 @@ import 'package:audioplayers/audioplayers.dart';
 import 'fun_sound_synth.dart';
 import 'sound_files.dart';
 
-/// Plays short synthesized effects on a small pool of players so sounds can overlap.
+/// Plays short synthesized effects on a small pool of players so sounds can overlap. They use the
+/// game-sound mode: each sound is loaded into memory once, so playing it doesn't reopen the file
+/// (which stalled games on older TVs).
 class FunSoundPlayer {
   FunSoundPlayer({int voices = 6}) {
     for (var i = 0; i < voices; i++) {
-      _players.add(AudioPlayer()..setReleaseMode(ReleaseMode.stop));
+      _players.add(AudioPlayer()
+        ..setPlayerMode(PlayerMode.lowLatency)
+        ..setReleaseMode(ReleaseMode.stop));
     }
     _prepare();
   }
@@ -33,7 +37,7 @@ class FunSoundPlayer {
     if (path == null) return;
     final player = _players[_next];
     _next = (_next + 1) % _players.length;
-    player.stop().then((_) => player.play(DeviceFileSource(path), volume: 0.9)).catchError((_) {});
+    player.stop().then((_) => player.play(DeviceFileSource(path), volume: 0.9, mode: PlayerMode.lowLatency)).catchError((_) {});
   }
 
   void stop() {

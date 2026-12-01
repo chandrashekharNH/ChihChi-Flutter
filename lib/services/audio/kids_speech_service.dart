@@ -106,24 +106,49 @@ class KidsSpeechService {
     await _say(spoken(text, language), language);
   }
 
+  /// The voice settings last given to the speech engine. Giving them again before every line
+  /// makes some engines (Google's on older TVs) reload the voice each time, which stalls the
+  /// game; so they are only sent when they change.
+  static String? _appliedVoice;
+  static double? _appliedRate, _appliedPitch;
+
   static Future<void> _say(String text, AppLanguage language) async {
     final tts = KidsVoice.tts;
     final character = KidsVoice.character();
     final voice = KidsVoice.installedBest(language, character);
     try {
-      if (voice != null) {
-        await tts.setVoice({'name': voice.name, 'locale': voice.language, 'identifier': voice.identifier});
-      } else {
-        // No voice for this language on the device: an Indian English voice reads it as best it can.
-        await tts.setLanguage(language.voiceCodes.isNotEmpty ? language.voiceCodes.first : 'en-IN');
+      final voiceKey = voice != null
+          ? 'voice:${voice.name}|${voice.language}'
+          : 'lang:${language.voiceCodes.isNotEmpty ? language.voiceCodes.first : 'en-IN'}';
+      if (voiceKey != _appliedVoice) {
+        if (voice != null) {
+          await tts.setVoice({'name': voice.name, 'locale': voice.language, 'identifier': voice.identifier});
+        } else {
+          // No voice for this language on the device: an Indian English voice reads it as best it can.
+          await tts.setLanguage(language.voiceCodes.isNotEmpty ? language.voiceCodes.first : 'en-IN');
+        }
+        await tts.setVolume(1);
+        _appliedVoice = voiceKey;
       }
       // Clear and unhurried, but not dragging: the natural voices can go a touch quicker.
       final isNatural = (voice?.quality ?? 1) > 1;
-      await tts.setSpeechRate(0.5 * (isNatural ? 0.9 : 0.84) * character.pace);
-      await tts.setPitch(character.pitch(voice?.gender ?? 2));
-      await tts.setVolume(1);
+      final rate = 0.5 * (isNatural ? 0.9 : 0.84) * character.pace;
+      final pitch = character.pitch(voice?.gender ?? 2);
+      if (rate != _appliedRate) {
+        await tts.setSpeechRate(rate);
+        _appliedRate = rate;
+      }
+      if (pitch != _appliedPitch) {
+        await tts.setPitch(pitch);
+        _appliedPitch = pitch;
+      }
       await tts.speak(text);
-    } catch (_) {}
+    } catch (_) {
+      // Something went wrong: send everything again next time.
+      _appliedVoice = null;
+      _appliedRate = null;
+      _appliedPitch = null;
+    }
   }
 
   /// The text as the voice should say it. English voices read a lone capital "A" as the word

@@ -905,6 +905,17 @@ class TurboRaceScene extends GameScene {
           final cols = math.max(2, (prop.width / 3).floor());
           final c0 = _cam((a + b) * 0.5);
           if (c0.z > (lowDetail ? 70 : 180)) return;
+          V3 on(double u, double v) => V3.lerp(a, b, u) + _up * v + normal * 0.05;
+          if (lowDetail) {
+            // Slow TVs: each floor's windows as one glass band (a few lit at sunset).
+            final glass = Draw.adjusted(prop.color, 0.7, 0.8).withValues(alpha: 1);
+            for (var row = 1; row < rows; row++) {
+              final v0 = row * 3.2 - 1.9, v1 = row * 3.2 - 0.5;
+              final litRow = lit && (row * 7 + prop.seed) % 4 == 0;
+              _poly(canvas, [on(0.08, v0), on(0.92, v0), on(0.92, v1), on(0.08, v1)], litRow ? rgb(1, 0.85, 0.5) : glass);
+            }
+            return;
+          }
           for (var row = 1; row < rows; row++) {
             for (var col = 0; col < cols; col++) {
               final u0 = (col + 0.25) / cols, u1 = (col + 0.75) / cols;
@@ -1112,6 +1123,8 @@ class TurboRaceScene extends GameScene {
     }
   }
 
+  double _depth(V3 p) => (p.x - _camPos.x) * _f.x + (p.y - _camPos.y) * _f.y + (p.z - _camPos.z) * _f.z;
+
   /// A low, wide race car with wings, in the racer's two colours; the driver's helmet looks down
   /// the road. Parts are drawn far to near, so it looks right from any side.
   void _drawCar(Canvas canvas, int index, TurboCar car) {
@@ -1126,12 +1139,16 @@ class TurboRaceScene extends GameScene {
     final r = V3(-f.z, 0, f.x);
     // A rival right behind ChihChi sits between the camera and the player's car: fade it.
     final gap = simulation.player.progress - car.progress;
-    final opacity = index > 0 && gap > 0 && gap < 10 ? 0.3 : 1.0;
+    // Faded as a whole (one see-through layer), not piece by piece, which looked broken.
+    final faded = index > 0 && gap > 0 && gap < 10;
+    const opacity = 1.0;
     final paint = racer.paint, accent = racer.accent;
     const tyre = Color(0xFF1C1C22), carbon = Color(0xFF2A2C34), white = Color(0xFFF7F7FA);
     V3 at(double x, double y, double z) => base + r * x + _up * y + f * z;
     final distance = _cam(base).z;
     final simple = distance > (lowDetail ? 22 : 45);
+    // Small trims (rims, stripes, wing end plates) only where there is power to spare.
+    final trims = !simple && !lowDetail;
     // Front wheels turn with the steering.
     final turn = (index == 0 ? steer : (car.lateralVelocity / 11).clamp(-1.0, 1.0)) * 0.35;
     final wheelF = (f * math.cos(turn) + r * math.sin(turn)).normalized;
@@ -1139,13 +1156,20 @@ class TurboRaceScene extends GameScene {
     final parts = <(V3, void Function())>[];
     void part(V3 centre, void Function() draw) => parts.add((centre, draw));
 
-    for (final x in const [-1.0, 1.0]) {
+    if (simple) {
+      // Far away: each pair of wheels as one block.
+      for (final z in const [-1.5, 1.5]) {
+        final w = at(0, 0, z);
+        part(w, () => _box(canvas, w, f, 2.5, 0.74, 0.76, tyre, opacity: opacity));
+      }
+    }
+    for (final x in simple ? const <double>[] : const [-1.0, 1.0]) {
       for (final z in const [-1.5, 1.5]) {
         final rear = z < 0;
         final w = at(x * (rear ? 1.02 : 0.98), 0, z);
         part(w, () {
           _box(canvas, w, rear ? f : wheelF, rear ? 0.62 : 0.52, rear ? 0.78 : 0.7, rear ? 0.8 : 0.72, tyre, opacity: opacity);
-          if (!simple) {
+          if (trims) {
             // Silver rim on the outer side.
             _box(canvas, w + r * (x * (rear ? 0.32 : 0.27)), rear ? f : wheelF, 0.04, 0.36, 0.36, rgb(0.84, 0.86, 0.9),
                 lift: rear ? 0.21 : 0.17, opacity: opacity);
@@ -1159,11 +1183,13 @@ class TurboRaceScene extends GameScene {
       at(-0.6, 0.74, -1.75), at(0.6, 0.74, -1.75), at(0.56, 0.74, 0.95), at(-0.56, 0.74, 0.95),
     ];
     part(at(0, 0.5, -0.4), () {
-      _box(canvas, at(0, 0, 0), f, 1.7, 0.1, 4.4, carbon, lift: 0.1, opacity: opacity);
+      if (!simple) _box(canvas, at(0, 0, 0), f, 1.7, 0.1, 4.4, carbon, lift: 0.1, opacity: opacity);
       _hull(canvas, body, paint, opacity: opacity);
       // The open cockpit, and a white stripe down the middle.
-      _poly(canvas, [at(-0.38, 0.75, -0.45), at(0.38, 0.75, -0.45), at(0.34, 0.75, 0.6), at(-0.34, 0.75, 0.6)], carbon, opacity: opacity);
       if (!simple) {
+        _poly(canvas, [at(-0.38, 0.75, -0.45), at(0.38, 0.75, -0.45), at(0.34, 0.75, 0.6), at(-0.34, 0.75, 0.6)], carbon, opacity: opacity);
+      }
+      if (trims) {
         _poly(canvas, [at(-0.14, 0.75, 0.6), at(0.14, 0.75, 0.6), at(0.14, 0.75, 0.95), at(-0.14, 0.75, 0.95)], white, opacity: opacity);
       }
     });
@@ -1172,12 +1198,12 @@ class TurboRaceScene extends GameScene {
         at(-0.72, 0.2, 0.95), at(0.72, 0.2, 0.95), at(0.26, 0.22, 2.4), at(-0.26, 0.22, 2.4),
         at(-0.56, 0.74, 0.95), at(0.56, 0.74, 0.95), at(0.2, 0.46, 2.4), at(-0.2, 0.46, 2.4),
       ], paint, opacity: opacity);
-      if (!simple) {
+      if (trims) {
         _poly(canvas, [at(-0.14, 0.76, 0.95), at(0.14, 0.76, 0.95), at(0.08, 0.48, 2.38), at(-0.08, 0.48, 2.38)], white, opacity: opacity);
       }
     });
     // Sidepods in the second colour.
-    for (final x in const [-1.0, 1.0]) {
+    for (final x in simple ? const <double>[] : const [-1.0, 1.0]) {
       final c = at(x * 0.98, 0.4, -0.5);
       part(c, () {
         _hull(canvas, [
@@ -1187,35 +1213,39 @@ class TurboRaceScene extends GameScene {
       });
     }
     // Engine cover behind the driver.
-    part(at(0, 0.8, -1.2), () {
+    if (!simple) {
+      part(at(0, 0.8, -1.2), () {
       _hull(canvas, [
         at(-0.4, 0.74, -2.0), at(0.4, 0.74, -2.0), at(0.4, 0.74, -0.5), at(-0.4, 0.74, -0.5),
         at(-0.24, 0.86, -2.0), at(0.24, 0.86, -2.0), at(0.3, 1.12, -0.5), at(-0.3, 1.12, -0.5),
       ], paint, top: Draw.adjusted(paint, 1.05), opacity: opacity);
-      if (!simple) {
+      if (trims) {
         _poly(canvas, [at(-0.09, 1.13, -0.5), at(0.09, 1.13, -0.5), at(0.07, 0.87, -2.0), at(-0.07, 0.87, -2.0)], white, opacity: opacity);
       }
     });
+    }
     // Front wing.
-    part(at(0, 0.15, 2.45), () {
+    if (!simple) {
+      part(at(0, 0.15, 2.45), () {
       _box(canvas, at(0, 0, 2.45), f, 2.4, 0.08, 0.55, accent, lift: 0.12, opacity: opacity);
-      if (!simple) {
+      if (trims) {
         for (final x in const [-1.18, 1.18]) {
           _box(canvas, at(x, 0, 2.45), f, 0.06, 0.3, 0.62, paint, lift: 0.1, opacity: opacity);
         }
       }
     });
+    }
     // Rear wing on a pylon, with end plates and a tail light.
     part(at(0, 1.1, -2.1), () {
-      if (!simple) _box(canvas, at(0, 0, -2.0), f, 0.14, 0.45, 0.24, carbon, lift: 0.72, opacity: opacity);
+      if (trims) _box(canvas, at(0, 0, -2.0), f, 0.14, 0.45, 0.24, carbon, lift: 0.72, opacity: opacity);
       _box(canvas, at(0, 0, -2.1), f, 2.2, 0.14, 0.58, accent, top: Draw.adjusted(accent, 1.08), lift: 1.16, opacity: opacity);
-      if (!simple) {
+      if (trims) {
         for (final x in const [-1.1, 1.1]) {
           _box(canvas, at(x, 0, -2.1), f, 0.07, 0.62, 0.7, paint, lift: 0.66, opacity: opacity);
         }
       }
-      _box(canvas, at(0, 0, -2.08), f, 0.42, 0.16, 0.1, rgb(1, 0.12, 0.12), lift: 0.5, opacity: opacity);
-      if (!simple && !lowDetail) {
+      if (!simple) _box(canvas, at(0, 0, -2.08), f, 0.42, 0.16, 0.1, rgb(1, 0.12, 0.12), lift: 0.5, opacity: opacity);
+      if (trims) {
         final light = _cam(at(0, 0.58, -2.15));
         if (light.z > _near && f.dot(_camPos - base) < 0) {
           _flush(canvas);
@@ -1227,12 +1257,22 @@ class TurboRaceScene extends GameScene {
     final head = at(0, 1.02, 0.05);
     part(head, () => _drawHelmet(canvas, head, f, racer, index == 0 ? playerFace : null, opacity));
 
-    parts.sort((a, b) => _cam(b.$1).z.compareTo(_cam(a.$1).z));
+    // Far to near, each part's depth worked out once.
+    final depths = [for (final p in parts) _depth(p.$1)];
+    final order = List<int>.generate(parts.length, (i) => i)..sort((a, b) => depths[b].compareTo(depths[a]));
+    if (faded) {
+      _flush(canvas);
+      canvas.saveLayer(null, Paint()..color = const Color(0x55000000));
+    }
     // A soft shadow under the car first.
     _poly(canvas, [at(-1.3, 0.03, -2.4), at(1.3, 0.03, -2.4), at(1.3, 0.03, 2.6), at(-1.3, 0.03, 2.6)], const Color(0x47000000),
         opacity: opacity);
-    for (final p in parts) {
-      p.$2();
+    for (final i in order) {
+      parts[i].$2();
+    }
+    if (faded) {
+      _flush(canvas);
+      canvas.restore();
     }
 
     // Boost flames out of the back: blue core, yellow, orange.
@@ -1258,8 +1298,8 @@ class TurboRaceScene extends GameScene {
       final m = Draw.measure(tag, fs);
       final rect = Rect.fromCenter(center: s + Offset(0, -0.4 * px), width: m.width + fs, height: fs * 1.5);
       _flush(canvas);
-      canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(fs)), Draw.fill(paint.withValues(alpha: 0.85 * opacity)));
-      Draw.text(canvas, tag, rect.center, fs, opacity: opacity);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(fs)), Draw.fill(paint.withValues(alpha: faded ? 0.35 : 0.85)));
+      Draw.text(canvas, tag, rect.center, fs, opacity: faded ? 0.4 : 1);
     }
   }
 

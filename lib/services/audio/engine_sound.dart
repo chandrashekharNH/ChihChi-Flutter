@@ -15,7 +15,12 @@ class EngineSound {
   static final List<String?> _paths = List.filled(_notes.length, null);
   static Future<void>? _preparing;
 
-  final _players = [AudioPlayer(), AudioPlayer()];
+  // Game-sound mode: the hum is held in memory and looped there, instead of the media player
+  // rebuilding its stream every time round (a stall each second on older TVs).
+  final _players = [
+    AudioPlayer()..setPlayerMode(PlayerMode.lowLatency),
+    AudioPlayer()..setPlayerMode(PlayerMode.lowLatency),
+  ];
   int _current = 0;
   int? _band;
   bool _disposed = false;
@@ -45,7 +50,7 @@ class EngineSound {
     final next = _players[_current];
     next
         .setReleaseMode(ReleaseMode.loop)
-        .then((_) => next.play(DeviceFileSource(path), volume: 0.35))
+        .then((_) => next.play(DeviceFileSource(path), volume: 0.35, mode: PlayerMode.lowLatency))
         .then((_) => old.stop())
         .catchError((_) {});
   }
