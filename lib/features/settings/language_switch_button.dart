@@ -8,6 +8,7 @@ import '../../domain/models/app_language.dart';
 import '../../domain/models/ui_text.dart';
 import '../../services/audio/audio_service.dart';
 import '../../services/progress/progress_service.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// 🌐 button for game and level screens. Picking a language updates the app and saves it; a game
 /// screen showing it restarts its level in the new language. The family's own language is listed
@@ -24,7 +25,7 @@ class LanguageSwitchButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: UIText.changeLanguage.resolve(appState.language),
-      child: GestureDetector(
+      child: TvTappable(
         onTap: () async {
           onOpen?.call();
           await showLanguagePicker(context);

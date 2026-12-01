@@ -12,6 +12,7 @@ import '../../core/ui/palette.dart';
 import '../../domain/models/ui_text.dart';
 import '../../game/puzzle/puzzle_art_renderer.dart';
 import '../../services/audio/audio_service.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// "My Photo Puzzle": the child takes a photo (or picks one) and plays it as a puzzle. The photo
 /// is only held in memory for the puzzle and is never saved or shared.
@@ -73,7 +74,7 @@ class _PhotoPuzzleCardState extends State<PhotoPuzzleCard> {
     Widget pill(String title, IconData icon, ImageSource source) => Semantics(
           button: true,
           label: title,
-          child: GestureDetector(
+          child: TvTappable(
             onTap: _preparing ? null : () => _pick(source),
             child: Container(
               padding: EdgeInsets.symmetric(horizontal: 14, vertical: widget.isCompact ? 8 : 10),

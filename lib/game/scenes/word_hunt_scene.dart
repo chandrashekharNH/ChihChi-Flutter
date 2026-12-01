@@ -148,6 +148,19 @@ class WordHuntScene extends GameScene {
   }
 
   @override
+  bool get usesRemote => true;
+
+  @override
+  List<RemoteTarget> remoteTargets() {
+    if (!_roundActive || _answered) return const [];
+    final screen = Offset.zero & size;
+    return [
+      for (final n in _nodes)
+        if (n.isActive && screen.contains(n.position)) RemoteTarget(n, n.position, n.radius),
+    ];
+  }
+
+  @override
   void tapDown(Offset position) {
     if (!_roundActive || _answered) return;
     Bubble? hit;

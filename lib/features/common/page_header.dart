@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/ui/kid_text.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// Back button, a centred title, and room for one button on the other side.
 class PageHeader extends StatelessWidget {
@@ -17,7 +18,7 @@ class PageHeader extends StatelessWidget {
         Semantics(
           button: true,
           label: MaterialLocalizations.of(context).backButtonTooltip,
-          child: GestureDetector(
+          child: TvTappable(
             onTap: onBack,
             child: Icon(Directionality.of(context) == TextDirection.rtl ? Icons.arrow_circle_right : Icons.arrow_circle_left, size: 32, color: Colors.white),
           ),

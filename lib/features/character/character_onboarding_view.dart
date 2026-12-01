@@ -11,6 +11,7 @@ import 'avatar_appearance.dart';
 import 'character_studio_view.dart';
 import 'character_text.dart';
 import 'character_view.dart';
+import '../../core/tv/tv_tappable.dart';
 
 enum _Step { name, offer, studio }
 
@@ -93,7 +94,7 @@ class _CharacterOfferViewState extends State<CharacterOfferView> {
     final name = context.watch<ProgressService>().progress.childName;
     Widget choice(String title, String subtitle, String icon, Color colour, VoidCallback onTap) => Semantics(
           button: true,
-          child: GestureDetector(
+          child: TvTappable(
             onTap: () {
               appState.audioService.playEffect(SoundEffect.buttonTap);
               onTap();

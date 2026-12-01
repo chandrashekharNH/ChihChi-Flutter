@@ -16,6 +16,9 @@ import 'turbo_race_content.dart';
 import 'turbo_race_progress_store.dart';
 import 'turbo_race_text.dart';
 import 'turbo_race_view_model.dart';
+import '../../core/tv/tv_tappable.dart';
+import '../../core/tv/tv_game_keys.dart';
+import 'turbo_remote_controls.dart';
 
 /// One race: the 3D-look road, drag-to-steer, the racing HUD, the intro and countdown, pause and results.
 class TurboRaceView extends StatefulWidget {
@@ -114,11 +117,17 @@ class _TurboRaceViewState extends State<TurboRaceView> with WidgetsBindingObserv
       backgroundColor: Colors.black,
       body: vm == null
           ? const SizedBox.shrink()
-          : Stack(children: [
+          : TvGameKeys(
+              isPaused: vm.phase == TurboPhase.paused,
+              onPause: vm.pause,
+              onResume: vm.resume,
+              child: Stack(children: [
               // Hold anywhere to drive, and slide to steer: the further from where the finger
               // landed, the harder the turn. Lifting the finger lets the car roll to a stop.
               Positioned.fill(
-                child: Listener(
+                child: TurboRemoteControls(
+                  vm: vm,
+                  child: Listener(
                   behavior: HitTestBehavior.opaque,
                   onPointerDown: (e) {
                     _steerStart = e.position.dx;
@@ -135,11 +144,11 @@ class _TurboRaceViewState extends State<TurboRaceView> with WidgetsBindingObserv
                     vm.setSteer(0);
                   },
                   child: GameView(key: ObjectKey(vm), scene: vm.scene),
-                ),
+                )),
               ),
               if (vm.phase != TurboPhase.finished) SafeArea(child: _TurboHUD(vm: vm, language: language)),
               ..._overlays(vm, language),
-            ]),
+            ])),
     );
   }
 
@@ -250,7 +259,7 @@ class _TurboHUD extends StatelessWidget {
           Semantics(
             button: true,
             label: TurboRaceText.paused.resolve(language),
-            child: GestureDetector(
+            child: TvTappable(
               onTap: vm.pause,
               child: Container(
                 width: 48,
@@ -355,7 +364,7 @@ class _TurboHUD extends StatelessWidget {
     return Semantics(
       button: true,
       label: (ready ? TurboRaceText.boostReady : TurboRaceText.boost).resolve(language),
-      child: GestureDetector(
+      child: TvTappable(
         onTap: ready ? vm.fireBoost : null,
         child: Container(
           width: 84,
@@ -604,8 +613,9 @@ class TurboRaceButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => TvTappable(
         onTap: onTap,
+        takesFocus: primary,
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(vertical: 14),

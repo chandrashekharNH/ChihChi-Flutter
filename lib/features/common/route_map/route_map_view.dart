@@ -9,6 +9,7 @@ import '../../../core/ui/seeded_random.dart';
 import '../../../domain/models/app_language.dart';
 import 'route_map_content.dart';
 import 'route_map_text.dart';
+import '../../../core/tv/tv_tappable.dart';
 
 /// One tall illustrated map from the start (bottom) to the last land (top): the road winds
 /// through each land's levels and ends at its hub. A marker waits at the next level.
@@ -382,7 +383,7 @@ class _HubView extends StatelessWidget {
       button: onTap != null,
       label: hub.name,
       excludeSemantics: true,
-      child: onTap == null ? label : GestureDetector(onTap: onTap, child: label),
+      child: onTap == null ? label : TvTappable(onTap: onTap, child: label),
     );
   }
 }
@@ -457,8 +458,11 @@ class _StopView extends StatelessWidget {
       button: true,
       label: stop.accessibilityLabel,
       excludeSemantics: true,
-      child: GestureDetector(
+      child: TvTappable(
         onTap: onTap,
+        // On a TV the remote starts on the level to play next ("You are here").
+        autofocus: isNext,
+        radius: 45,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           SizedBox(
             width: 90,

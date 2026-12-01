@@ -3,6 +3,8 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../../../core/ui/kid_text.dart';
+import '../../../core/device_profile.dart';
+import '../../../core/tv/tv_tappable.dart';
 
 /// The glassy bar pinned to the top of every route map page: back, title, then the page's own
 /// buttons (language, stars…). The map scrolls underneath it.
@@ -27,11 +29,13 @@ class RouteMapTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.of(context).padding.top;
+    // Phones and tablets: 16 from the edge as always; TVs: their safe margin.
+    final side = DeviceProfile.of(context).isTv ? MediaQuery.of(context).padding.left : 16.0;
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Container(
-          padding: EdgeInsets.fromLTRB(16, top + 8, 16, 8),
+          padding: EdgeInsets.fromLTRB(side, top + 8, side, 8),
           decoration: BoxDecoration(
             color: Colors.white.withValues(alpha: 0.18),
             border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.25), width: 0.5)),
@@ -79,7 +83,7 @@ class RoundIconButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: semanticLabel ?? MaterialLocalizations.of(context).backButtonTooltip,
-      child: GestureDetector(
+      child: TvTappable(
         onTap: onTap,
         child: Container(
           width: size,

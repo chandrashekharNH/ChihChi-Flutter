@@ -12,6 +12,7 @@ import '../../services/audio/child_name_voice.dart';
 import '../../services/audio/kids_speech_service.dart';
 import '../../services/progress/progress_service.dart';
 import '../common/name_voice_record_button.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// Shown on first launch to ask the child's name. The child holds the microphone and says it (the
 /// recording is played in games wherever the name is spoken), or types it instead.
@@ -206,7 +207,7 @@ class _ChildNameViewState extends State<ChildNameView> with SingleTickerProvider
       Semantics(
         button: true,
         enabled: _canContinue,
-        child: GestureDetector(
+        child: TvTappable(
           onTap: _canContinue ? _save : null,
           child: Container(
             width: double.infinity,
@@ -226,7 +227,7 @@ class _ChildNameViewState extends State<ChildNameView> with SingleTickerProvider
     ]);
   }
 
-  Widget _smallButton(String title, IconData icon, Color color, VoidCallback onTap) => GestureDetector(
+  Widget _smallButton(String title, IconData icon, Color color, VoidCallback onTap) => TvTappable(
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),

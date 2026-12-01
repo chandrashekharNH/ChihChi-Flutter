@@ -313,6 +313,61 @@ class PuzzleScene extends GameScene {
     _nearGlow = near ? Rect.fromCenter(center: destination, width: _cell.width, height: _cell.height) : null;
   }
 
+  // TV remote: choose a piece → OK lifts it → arrows carry it from slot to slot → OK drops it.
+
+  @override
+  bool get usesRemote => true;
+
+  @override
+  List<RemoteTarget> remoteTargets() {
+    final setup = _setup;
+    if (!_interactive || setup == null) return const [];
+    if (_dragging == null) {
+      return [
+        for (final n in _nodes.values)
+          if (!n.isPlaced) RemoteTarget(n.piece.id, n.position, _cell.shortestSide * n.scale / 2),
+      ];
+    }
+    // Carrying a piece: every board slot that is still empty.
+    final grid = setup.layout.grid;
+    final filled = {for (final n in _nodes.values) if (n.isPlaced) (n.piece.row, n.piece.column)};
+    return [
+      for (var r = 0; r < grid.rows; r++)
+        for (var c = 0; c < grid.columns; c++)
+          if (!filled.contains((r, c)))
+            RemoteTarget(
+              (r, c),
+              Offset(_board.left + (c + 0.5) * _cell.width, _board.top + (r + 0.5) * _cell.height),
+              _cell.shortestSide / 2,
+            ),
+    ];
+  }
+
+  @override
+  void remoteHover(RemoteTarget target) {
+    // The lifted piece travels with the highlight.
+    if (_dragging != null && target.id is (int, int)) dragUpdate(target.position, Offset.zero);
+  }
+
+  @override
+  void remoteActivate(RemoteTarget target) {
+    if (_dragging == null) {
+      if (target.id is int) dragStart(target.position);
+    } else if (target.id is (int, int)) {
+      dragUpdate(target.position, Offset.zero);
+      dragEnd();
+    }
+  }
+
+  @override
+  bool remoteCancel() {
+    final node = _dragging;
+    if (node == null) return false;
+    dragUpdate(node.home, Offset.zero);
+    dragEnd();
+    return true;
+  }
+
   // Rotation
 
   /// Turns the selected (or held) piece a quarter turn clockwise. False if there's nothing to turn.

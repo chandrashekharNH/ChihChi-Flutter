@@ -21,6 +21,7 @@ import 'parent_controls_view.dart';
 import 'parent_privacy_view.dart';
 import 'parent_statistics.dart';
 import 'parent_text.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// Opens the character studio for the child who is playing.
 void openCharacterStudio(BuildContext context) {
@@ -399,7 +400,7 @@ class _ChildProfileViewState extends State<ChildProfileView> {
                   button: true,
                   selected: _avatar == option,
                   label: option,
-                  child: GestureDetector(
+                  child: TvTappable(
                     onTap: () => setState(() => _avatar = option),
                     child: Container(
                       width: 52,

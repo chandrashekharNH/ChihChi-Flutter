@@ -16,6 +16,9 @@ import 'parent_statistics.dart';
 import 'parent_text.dart';
 import 'weekly_activity_view.dart';
 import '../common/readable_width.dart';
+import '../../core/device_profile.dart';
+import '../../domain/models/home_game.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// Parent Dashboard home: a picture-first overview (profile, today, progress rings, the week at a
 /// glance, recent games and rewards). Deeper screens are pushed from here.
@@ -150,7 +153,7 @@ class _ParentDashboardViewState extends State<ParentDashboardView> {
     return Semantics(
       button: true,
       hint: ParentText.editProfile.resolve(language),
-      child: GestureDetector(
+      child: TvTappable(
         onTap: () => _push(ChildProfileView(onSaved: _refresh)),
         child: Container(
           padding: const EdgeInsets.all(18),
@@ -214,9 +217,11 @@ class _ParentDashboardViewState extends State<ParentDashboardView> {
         tint: Colors.purple,
         child: Column(children: [
           for (final summary in vm.games)
+            // World Explorer isn't on a TV; don't list it there.
+            if (DeviceProfile.of(context).supportsCamera || summary.game != HomeGame.arHunt)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: GestureDetector(
+              child: TvTappable(
                 onTap: () => _push(GameProgressDetailView(summary: summary)),
                 child: GameProgressRow(summary: summary, language: language),
               ),
@@ -224,7 +229,7 @@ class _ParentDashboardViewState extends State<ParentDashboardView> {
         ]),
       );
 
-  Widget _weekPreview(AppLanguage language) => GestureDetector(
+  Widget _weekPreview(AppLanguage language) => TvTappable(
         onTap: () => _push(WeeklyActivityView(viewModel: vm)),
         child: ParentCard(
           title: ParentText.thisWeek.resolve(language),
@@ -293,7 +298,7 @@ class _ParentDashboardViewState extends State<ParentDashboardView> {
     );
   }
 
-  Widget _settingsLink(AppLanguage language) => GestureDetector(
+  Widget _settingsLink(AppLanguage language) => TvTappable(
         onTap: () => _push(ParentSettingsView(viewModel: vm)),
         child: Container(
           padding: const EdgeInsets.all(16),

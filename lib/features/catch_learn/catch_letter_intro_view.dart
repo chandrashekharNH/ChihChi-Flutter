@@ -12,6 +12,7 @@ import '../../services/audio/fun_sound_player.dart';
 import '../../services/audio/fun_sound_synth.dart';
 import '../../services/audio/kids_speech_service.dart';
 import '../../services/progress/progress_service.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// Plays a Catch Letter world's animated introduction (about 12–18 s) with narration. World 1 also
 /// runs the LOOK → FIND → CATCH → REWARD tutorial.
@@ -142,7 +143,7 @@ class _CatchLetterIntroViewState extends State<CatchLetterIntroView> {
               alignment: AlignmentDirectional.centerEnd,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                child: GestureDetector(
+                child: TvTappable(
                   onTap: _finish,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),

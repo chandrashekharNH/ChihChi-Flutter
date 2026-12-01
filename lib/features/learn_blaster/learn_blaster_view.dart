@@ -14,6 +14,7 @@ import '../common/play_boost_hud.dart';
 import '../common/wrong_catch_card.dart';
 import '../settings/language_switch_button.dart';
 import 'learn_blaster_view_model.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// Learn Blaster: hold the blaster, aim at the balloon that matches the prompt, tap to fire.
 class LearnBlasterView extends StatefulWidget {
@@ -106,7 +107,7 @@ class _LearnBlasterViewState extends State<LearnBlasterView> {
               stars: vm.completedStars!,
               lines: [UIText.score(vm.score).resolve(language)],
               rewards: vm.sessionRewards,
-              extra: GestureDetector(
+              extra: TvTappable(
                 onTap: () {
                   vm.saveResults(context.read<ProgressService>());
                   vm.start();
@@ -169,7 +170,7 @@ class _LearnBlasterViewState extends State<LearnBlasterView> {
         Semantics(
           button: true,
           label: UIText.closeGame.resolve(language),
-          child: GestureDetector(
+          child: TvTappable(
             onTap: () => Navigator.of(context).pop(),
             child: Container(
               width: 44,
@@ -225,7 +226,7 @@ class _LearnBlasterViewState extends State<LearnBlasterView> {
           Semantics(
             button: true,
             label: UIText.sayItAgain.resolve(language),
-            child: GestureDetector(
+            child: TvTappable(
               onTap: vm.repeatInstruction,
               child: Container(
                 width: 44,

@@ -7,6 +7,7 @@ import 'parent_dashboard_view.dart';
 import 'parent_gate_view.dart';
 import 'parent_statistics.dart';
 import 'parent_text.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// Root of the Parent Zone, shown full screen over the child's Home. Shows the parent gate until
 /// it is solved, then the dashboard. Leaving clears the parent session.
@@ -95,7 +96,7 @@ class ParentZoneEntryButton extends StatelessWidget {
       label: '${ParentText.parentZone.resolve(language)}, ${ParentText.forParents.resolve(language)}',
       value: showsUpdateBadge ? ParentText.updateAvailable.resolve(language) : '',
       excludeSemantics: true,
-      child: GestureDetector(
+      child: TvTappable(
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),

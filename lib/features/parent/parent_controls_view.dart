@@ -10,6 +10,7 @@ import '../../services/progress/progress_service.dart';
 import '../ar_explorer/ar_explorer_progress_store.dart';
 import 'parent_components.dart';
 import 'parent_text.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// Language, audio and game-experience controls. Each control changes the same saved setting and
 /// service the games already read; nothing here is parent-only state.
@@ -77,7 +78,7 @@ class _ParentControlsViewState extends State<ParentControlsView> with WidgetsBin
         child: Semantics(
           button: true,
           selected: selected,
-          child: GestureDetector(
+          child: TvTappable(
             onTap: () {
               setState(() => _character = character);
               KidsVoice.setCharacter(character);

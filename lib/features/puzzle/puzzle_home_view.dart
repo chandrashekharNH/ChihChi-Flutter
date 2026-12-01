@@ -26,6 +26,7 @@ import '../settings/language_switch_button.dart';
 import '../store/full_adventure_unlock_flow.dart';
 import 'photo_puzzle_card.dart';
 import 'puzzle_game_view.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// "Build the Picture" home: difficulty, the 100-level adventure (10 worlds) and free play.
 class PuzzleHomeView extends StatefulWidget {
@@ -155,7 +156,7 @@ class _PuzzleHomeViewState extends State<PuzzleHomeView> {
           for (final difficulty in PuzzleDifficulty.values)
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 8),
-              child: GestureDetector(
+              child: TvTappable(
                 onTap: () {
                   _app.audioService.playEffect(SoundEffect.buttonTap);
                   progress.setPuzzleDifficulty(difficulty);
@@ -184,7 +185,7 @@ class _PuzzleHomeViewState extends State<PuzzleHomeView> {
 
   Widget _tabPicker(bool freePlayAllowed, AppLanguage language) {
     Widget tab(_Tab value, String title) => Expanded(
-          child: GestureDetector(
+          child: TvTappable(
             onTap: () {
               // Free Play is free a few times, then part of Full Adventure.
               if (value == _Tab.freePlay && !freePlayAllowed) {
@@ -249,7 +250,7 @@ class _PuzzleHomeViewState extends State<PuzzleHomeView> {
           for (final item in PuzzleCategory.values)
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 8),
-              child: GestureDetector(
+              child: TvTappable(
                 onTap: () => setState(() => _category = item),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -270,7 +271,7 @@ class _PuzzleHomeViewState extends State<PuzzleHomeView> {
         final width = (box.maxWidth - (columns - 1) * 10) / columns;
         return Wrap(spacing: 10, runSpacing: 10, children: [
           for (final puzzle in PuzzleLibrary.puzzles(_category, language))
-            GestureDetector(
+            TvTappable(
               onTap: () {
                 _app.audioService.playEffect(SoundEffect.buttonTap);
                 if (!allowed) {

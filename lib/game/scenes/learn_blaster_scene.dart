@@ -211,6 +211,34 @@ class LearnBlasterScene extends GameScene {
     _holding = false;
   }
 
+  // TV remote
+
+  @override
+  bool get usesRemote => true;
+
+  @override
+  List<RemoteTarget> remoteTargets() {
+    final screen = Offset.zero & size;
+    final targets = <RemoteTarget>[];
+    for (final b in _balloons.values) {
+      if (b.scale < 0.3 || b.leaving || b.popping) continue;
+      final r = _balloonRect(b);
+      // The round part of the balloon (what a shot must hit), not its string.
+      final body = Rect.fromLTWH(r.left, r.top, r.width, r.height * 0.82);
+      if (screen.contains(body.center)) targets.add(RemoteTarget(b.face.id, body.center, body.shortestSide / 2));
+    }
+    return targets;
+  }
+
+  @override
+  void remoteHover(RemoteTarget target) => aim(target.position);
+
+  @override
+  void remoteActivate(RemoteTarget target) {
+    aim(target.position);
+    onFire?.call();
+  }
+
   // Targets
 
   void showTargets(List<LearnBlasterTargetFace> faces, double crossingDuration) {

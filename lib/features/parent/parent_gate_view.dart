@@ -6,6 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../core/device_profile.dart';
+import '../../core/tv/tv_tappable.dart';
+import '../../domain/models/app_language.dart';
 import 'parent_components.dart';
 import 'parent_text.dart';
 
@@ -122,10 +125,22 @@ class _ParentGateViewState extends State<ParentGateView> {
     _focus.requestFocus();
   }
 
+  /// TV number pad: a digit, or −1 to delete.
+  void _press(int digit) {
+    final text = _answer.text;
+    if (digit < 0) {
+      if (text.isNotEmpty) _answer.text = text.substring(0, text.length - 1);
+    } else if (text.length < 3) {
+      _answer.text = '$text$digit';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final language = context.watch<AppState>().language;
     final theme = Theme.of(context);
+    // On a TV the system keyboard would cover the question, so the gate has its own number pad.
+    if (DeviceProfile.of(context).isTv) return _tvLayout(language, theme);
     return Scaffold(
       backgroundColor: parentBackground(context),
       appBar: AppBar(
@@ -198,6 +213,99 @@ class _ParentGateViewState extends State<ParentGateView> {
             ]),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _tvLayout(AppLanguage language, ThemeData theme) {
+    final question = Column(mainAxisSize: MainAxisSize.min, children: [
+      Icon(Icons.shield_outlined, size: 44, color: theme.colorScheme.primary),
+      const SizedBox(height: 8),
+      Text(ParentText.parentZone.resolve(language),
+          textAlign: TextAlign.center, style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+      Text(ParentText.forParents.resolve(language),
+          textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: secondaryText(context))),
+      const SizedBox(height: 28),
+      if (_wrong) ...[
+        Text(ParentText.notQuiteRight.resolve(language), textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
+        const SizedBox(height: 16),
+        OutlinedButton(autofocus: true, onPressed: _newQuestion, child: Text(ParentText.tryAgain.resolve(language))),
+      ] else ...[
+        Text(ParentText.pleaseSolve.resolve(language), style: theme.textTheme.titleMedium),
+        const SizedBox(height: 12),
+        Semantics(
+          label: ParentText.gateQuestion(_challenge.lhs, _challenge.rhs).resolve(language),
+          excludeSemantics: true,
+          child: Text('${_challenge.lhs} × ${_challenge.rhs} = ?',
+              style: theme.textTheme.displaySmall
+                  ?.copyWith(fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()])),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          width: 220,
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: parentCardColor(context),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: theme.colorScheme.primary),
+          ),
+          child: Text(
+            _answer.text.isEmpty ? ParentText.answer.resolve(language) : _answer.text,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineSmall
+                ?.copyWith(color: _answer.text.isEmpty ? secondaryText(context) : null),
+          ),
+        ),
+      ],
+    ]);
+
+    Widget key(String label, VoidCallback? onTap, {bool first = false, Color? color}) => Padding(
+          padding: const EdgeInsets.all(6),
+          child: TvTappable(
+            onTap: onTap,
+            autofocus: first,
+            radius: 14,
+            child: Container(
+              width: 84,
+              height: 64,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: onTap == null ? parentCardColor(context).withValues(alpha: 0.4) : (color ?? parentCardColor(context)),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(label, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
+            ),
+          ),
+        );
+    final canSubmit = _answer.text.trim().isNotEmpty;
+    final pad = Column(mainAxisSize: MainAxisSize.min, children: [
+      for (final row in const [
+        [1, 2, 3],
+        [4, 5, 6],
+        [7, 8, 9],
+      ])
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          for (final d in row) key('$d', () => _press(d), first: d == 1),
+        ]),
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        key('⌫', () => _press(-1)),
+        key('0', () => _press(0)),
+        key('✓', canSubmit ? _submit : null, color: theme.colorScheme.primaryContainer),
+      ]),
+    ]);
+
+    return Scaffold(
+      backgroundColor: parentBackground(context),
+      appBar: AppBar(
+        backgroundColor: parentBackground(context),
+        automaticallyImplyLeading: false,
+        actions: [TextButton(onPressed: widget.onClose, child: Text(ParentText.close.resolve(language)))],
+      ),
+      body: Center(
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Flexible(child: question),
+          if (!_wrong) ...[const SizedBox(width: 64), pad],
+        ]),
       ),
     );
   }

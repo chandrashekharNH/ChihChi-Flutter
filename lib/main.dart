@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import 'core/app_state.dart';
 import 'core/device_profile.dart';
+import 'core/tv/tv_directional_focus.dart';
 import 'core/localization/localized.dart';
 import 'core/store/entitlement_manager.dart';
 import 'core/store/free_uses.dart';
@@ -41,6 +42,8 @@ Future<void> main() async {
   final progress = ProgressService();
   await progress.load();
   final device = await DeviceProfile.load();
+  // A TV has no touchscreen: always show which button the remote is on.
+  if (device.isTv) FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
   final appState = AppState();
   final entitlements = EntitlementManager();
   final freeUses = FreeUses();
@@ -166,9 +169,16 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
+          // TV: arrows also scroll long lists to reach buttons not yet on screen.
+          actions: widget.device.isTv
+              ? {...WidgetsApp.defaultActions, DirectionalFocusIntent: TvDirectionalFocusAction()}
+              : null,
           builder: (context, child) => Directionality(
             textDirection: appState.language.isRightToLeft ? TextDirection.rtl : TextDirection.ltr,
-            child: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: child!),
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle.light,
+              child: widget.device.isTv ? _TvRoot(child: child!) : child!,
+            ),
           ),
           home: _needsChildName
               ? FirstLaunchFlow(onFinished: () => setState(() => _needsChildName = false))
@@ -187,4 +197,56 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         }),
       );
+}
+
+/// What a TV needs around the whole app:
+/// - Some TVs crop the picture's edges, so the safe area grows to Google's TV margins (48 × 27 dp);
+///   the app's own SafeAreas then keep buttons and text in view while backgrounds fill the screen.
+/// - A new screen starts with nothing chosen, so the first remote press chooses its first button
+///   (instead of doing nothing or only scrolling).
+class _TvRoot extends StatelessWidget {
+  const _TvRoot({required this.child});
+  final Widget child;
+
+  static const _margins = EdgeInsets.symmetric(horizontal: 48, vertical: 27);
+
+  static final _remoteKeys = {
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+    LogicalKeyboardKey.select,
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.gameButtonA,
+  };
+
+  /// Reached only when no button on the screen has focus (the key bubbled up to here).
+  static KeyEventResult _chooseFirstButton(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent || !_remoteKeys.contains(event.logicalKey)) return KeyEventResult.ignored;
+    final focused = FocusManager.instance.primaryFocus;
+    if (focused != null && focused is! FocusScopeNode) return KeyEventResult.ignored;
+    final scope = focused as FocusScopeNode? ?? FocusManager.instance.rootScope;
+    return scope.nextFocus() ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
+
+  static EdgeInsets _atLeast(EdgeInsets e) => EdgeInsets.fromLTRB(
+        e.left < _margins.left ? _margins.left : e.left,
+        e.top < _margins.top ? _margins.top : e.top,
+        e.right < _margins.right ? _margins.right : e.right,
+        e.bottom < _margins.bottom ? _margins.bottom : e.bottom,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _chooseFirstButton,
+      child: MediaQuery(
+        data: media.copyWith(padding: _atLeast(media.padding), viewPadding: _atLeast(media.viewPadding)),
+        child: child,
+      ),
+    );
+  }
 }

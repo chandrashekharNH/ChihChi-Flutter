@@ -21,6 +21,7 @@ import '../common/route_map/route_map_view.dart';
 import '../settings/language_switch_button.dart';
 import '../store/full_adventure_unlock_flow.dart';
 import 'game_screens.dart';
+import '../../core/tv/tv_tappable.dart';
 
 enum CatchGame {
   catchLetter('🔤', Colors.blue),
@@ -138,7 +139,7 @@ class _LevelSelectionViewState extends State<LevelSelectionView> {
           padding: const EdgeInsets.only(bottom: 14),
           child: Semantics(
             button: true,
-            child: GestureDetector(
+            child: TvTappable(
               onTap: () {
                 appState.audioService.playEffect(SoundEffect.buttonTap);
                 setState(() => _catchGame = game);
