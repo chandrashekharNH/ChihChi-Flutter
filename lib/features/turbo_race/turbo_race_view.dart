@@ -106,6 +106,7 @@ class _TurboRaceViewState extends State<TurboRaceView> with WidgetsBindingObserv
     vm.scene.playerFace = _face;
     vm.scene.reduceMotion = context.read<ProgressService>().progress.reducedMotion;
     vm.scene.lowDetail = DeviceProfile.of(context).isLowPower;
+    if (vm.scene.lowDetail) vm.scene.renderScale = 0.5;
     _vm = vm;
     vm.start();
     if (mounted) setState(() {});

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import '../../core/ui/palette.dart';
@@ -334,8 +335,55 @@ class TurboRaceScene extends GameScene {
 
   final _paint = Paint()..isAntiAlias = true;
 
+  // Slow TVs: polygons queued as coloured triangles and drawn together (see _flush).
+  Float32List _batchPoints = Float32List(6 * 4096);
+  Int32List _batchColours = Int32List(3 * 4096);
+  int _batchCount = 0; // vertices queued
+  final _batchPaint = Paint();
+
+  void _queueTriangle(double ax, double ay, double bx, double by, double cx, double cy, int colour) {
+    if ((_batchCount + 3) * 2 > _batchPoints.length) {
+      _batchPoints = Float32List(_batchPoints.length * 2)..setAll(0, _batchPoints);
+      _batchColours = Int32List(_batchColours.length * 2)..setAll(0, _batchColours);
+    }
+    final i = _batchCount * 2;
+    _batchPoints[i] = ax;
+    _batchPoints[i + 1] = ay;
+    _batchPoints[i + 2] = bx;
+    _batchPoints[i + 3] = by;
+    _batchPoints[i + 4] = cx;
+    _batchPoints[i + 5] = cy;
+    _batchColours[_batchCount] = colour;
+    _batchColours[_batchCount + 1] = colour;
+    _batchColours[_batchCount + 2] = colour;
+    _batchCount += 3;
+  }
+
+  static double _avgDepth(List<_C> points) {
+    var sum = 0.0;
+    for (final p in points) {
+      sum += p.z;
+    }
+    return sum / points.length;
+  }
+
+  /// Draws every queued triangle in one call, keeping their order (far to near). Called before
+  /// anything that isn't a polygon is drawn, so overlaps stay right.
+  void _flush(Canvas canvas) {
+    if (_batchCount == 0) return;
+    final vertices = Vertices.raw(
+      VertexMode.triangles,
+      Float32List.sublistView(_batchPoints, 0, _batchCount * 2),
+      colors: Int32List.sublistView(_batchColours, 0, _batchCount),
+    );
+    canvas.drawVertices(vertices, BlendMode.dst, _batchPaint);
+    vertices.dispose();
+    _batchCount = 0;
+  }
+
   /// Fills a 3D polygon, clipped at the near plane and softened by fog.
   void _poly(Canvas canvas, List<V3> points, Color color, {double opacity = 1}) {
+    if (lowDetail && _polyFast(points, color, opacity)) return;
     final cam = [for (final p in points) _cam(p)];
     var clipped = cam;
     if (cam.any((c) => c.z < _near)) {
@@ -352,6 +400,19 @@ class TurboRaceScene extends GameScene {
       if (clipped.length < 3) return;
     }
     var depth = 0.0;
+    if (lowDetail) {
+      // Partly behind the camera (rare): clipped above, queued here.
+      // Slow TVs: queue the shape as triangles; all queued shapes are drawn in one call (in order).
+      final colour = _fog(color, _avgDepth(clipped)).withValues(alpha: color.a * opacity).toARGB32();
+      final first = _proj(clipped[0]);
+      var previous = _proj(clipped[1]);
+      for (var i = 2; i < clipped.length; i++) {
+        final next = _proj(clipped[i]);
+        _queueTriangle(first.dx, first.dy, previous.dx, previous.dy, next.dx, next.dy, colour);
+        previous = next;
+      }
+      return;
+    }
     final path = Path();
     for (var i = 0; i < clipped.length; i++) {
       final s = _proj(clipped[i]);
@@ -365,6 +426,47 @@ class TurboRaceScene extends GameScene {
     canvas.drawPath(path, _paint);
   }
 
+  /// The common case on slow TVs: every corner is in front of the camera. Projects straight into
+  /// the triangle queue. False if the shape needs clipping (the general path handles it).
+  bool _polyFast(List<V3> points, Color color, double opacity) {
+    final n = points.length;
+    if (n > 8) return false;
+    final xs = _fastX, ys = _fastY;
+    var depth = 0.0;
+    final cx = size.width / 2, cy = size.height / 2;
+    for (var i = 0; i < n; i++) {
+      final p = points[i];
+      final vx = p.x - _camPos.x, vy = p.y - _camPos.y, vz = p.z - _camPos.z;
+      final z = vx * _f.x + vy * _f.y + vz * _f.z;
+      if (z < _near) return false;
+      final x = vx * _r.x + vy * _r.y + vz * _r.z;
+      final y = vx * _u.x + vy * _u.y + vz * _u.z;
+      final k = _focal / z;
+      xs[i] = cx + x * k;
+      ys[i] = cy - y * k;
+      depth += z;
+    }
+    final colour = _fog(color, depth / n).withValues(alpha: color.a * opacity).toARGB32();
+    for (var i = 2; i < n; i++) {
+      _queueTriangle(xs[0], ys[0], xs[i - 1], ys[i - 1], xs[i], ys[i], colour);
+    }
+    return true;
+  }
+
+  final _fastX = Float64List(8), _fastY = Float64List(8);
+
+  static const _ovalSides = 12;
+  static final _ovalCos = [for (var i = 0; i <= _ovalSides; i++) math.cos(i * 2 * math.pi / _ovalSides)];
+  static final _ovalSin = [for (var i = 0; i <= _ovalSides; i++) math.sin(i * 2 * math.pi / _ovalSides)];
+
+  /// An oval as a 12-sided fan of triangles in the queue (slow TVs).
+  void _queueOval(Offset c, double rx, double ry, int colour) {
+    for (var i = 0; i < _ovalSides; i++) {
+      _queueTriangle(c.dx, c.dy, c.dx + rx * _ovalCos[i], c.dy + ry * _ovalSin[i], c.dx + rx * _ovalCos[i + 1],
+          c.dy + ry * _ovalSin[i + 1], colour);
+    }
+  }
+
   Color _shade(Color c, V3 normal) {
     final light = 0.62 + 0.38 * math.max(0, normal.dot(_lightDir));
     return Draw.adjusted(c, light);
@@ -375,13 +477,17 @@ class TurboRaceScene extends GameScene {
       {Color? top, double lift = 0, double opacity = 1, void Function(List<V3> face, V3 normal)? onFace}) {
     final f = forward, r = V3(-f.z, 0, f.x);
     final hw = width / 2, hl = length / 2;
-    V3 corner(double x, double y, double z) => base + r * x + _up * (y + lift) + f * z;
+    // The eight corners, worked out once and shared by the faces.
+    final bx = base.x, by = base.y + lift, bz = base.z;
+    V3 corner(double x, double y, double z) => V3(bx + r.x * x + f.x * z, by + y + f.y * z, bz + r.z * x + f.z * z);
+    final lbb = corner(-hw, 0, -hl), rbb = corner(hw, 0, -hl), rbf = corner(hw, 0, hl), lbf = corner(-hw, 0, hl);
+    final ltb = corner(-hw, height, -hl), rtb = corner(hw, height, -hl), rtf = corner(hw, height, hl), ltf = corner(-hw, height, hl);
     final faces = <(List<V3>, V3, bool)>[
-      ([corner(-hw, height, -hl), corner(hw, height, -hl), corner(hw, height, hl), corner(-hw, height, hl)], _up, true),
-      ([corner(-hw, 0, hl), corner(hw, 0, hl), corner(hw, height, hl), corner(-hw, height, hl)], f, false),
-      ([corner(hw, 0, -hl), corner(-hw, 0, -hl), corner(-hw, height, -hl), corner(hw, height, -hl)], f * -1, false),
-      ([corner(hw, 0, hl), corner(hw, 0, -hl), corner(hw, height, -hl), corner(hw, height, hl)], r, false),
-      ([corner(-hw, 0, -hl), corner(-hw, 0, hl), corner(-hw, height, hl), corner(-hw, height, -hl)], r * -1, false),
+      ([ltb, rtb, rtf, ltf], _up, true),
+      ([lbf, rbf, rtf, ltf], f, false),
+      ([rbb, lbb, ltb, rtb], f * -1, false),
+      ([rbf, rbb, rtb, rtf], r, false),
+      ([lbb, lbf, ltf, ltb], r * -1, false),
     ];
     for (final (pts, normal, isTop) in faces) {
       final centre = (pts[0] + pts[2]) * 0.5;
@@ -406,8 +512,13 @@ class TurboRaceScene extends GameScene {
       if (c.z > -12 && c.z < _fogEnd + 40) items.add((c.z, draw));
     }
 
+    // Scenery off to the sides of the view can't be seen: skip it before doing any work for it.
+    final sideLimit = size.width / 2 / _focal;
     for (final p in _props) {
-      add(p.position, () => _drawProp(canvas, p));
+      final c = _cam(p.position);
+      if (c.z <= -12 || c.z >= _fogEnd + 40) continue;
+      if (c.z > 4 && c.x.abs() > c.z * sideLimit + 14) continue;
+      items.add((c.z, () => _drawProp(canvas, p)));
     }
     add(track.centre(0), () => _drawGantry(canvas));
     final player = simulation.player;
@@ -430,6 +541,7 @@ class TurboRaceScene extends GameScene {
     for (final item in items) {
       item.$2();
     }
+    _flush(canvas);
     for (final c in _confetti) {
       canvas.drawRect(Rect.fromCenter(center: c.position, width: 8, height: 5),
           Draw.fill(c.color.withValues(alpha: (1 - c.age / 2.2).clamp(0, 1))));
@@ -486,13 +598,21 @@ class TurboRaceScene extends GameScene {
         Paint()..shader = Gradient.linear(Offset(0, horizon), Offset(0, size.height), [Color.lerp(_ground, _horizon, 0.6)!, _ground], [0, 0.35]));
   }
 
+  /// Road points never move, only the camera does: each is worked out once and reused every frame
+  /// (a frame used to recompute thousands of them from the track curve).
+  final Map<(double, double, double), V3> _roadPoints = {};
+  final Map<double, V3> _roadMiddles = {};
+
+  V3 _roadPoint(double dist, double lat, double h) =>
+      _roadPoints.putIfAbsent((dist, lat, h), () => track.position(dist, lat) + V3(0, h + 0.02, 0));
+
   void _drawRoad(Canvas canvas) {
     final step = lowDetail ? 6.0 : 4.0;
     final count = (track.length / step).floor();
     final segments = <(double, double)>[];
     for (var i = 0; i < count; i++) {
       final d = i * step;
-      final c = _cam(track.centre(d + step / 2));
+      final c = _cam(_roadMiddles.putIfAbsent(d, () => track.centre(d + step / 2)));
       if (c.z < -12 || c.z > _fogEnd) continue;
       // Behind the camera's sides? Keep only what can be on screen.
       if (c.z > 0 && c.x.abs() > c.z * size.width / _focal + 30) continue;
@@ -503,11 +623,13 @@ class TurboRaceScene extends GameScene {
     final asphalt = rgb(0.36, 0.37, 0.4);
     for (final (_, d) in segments) {
       final d1 = d + step + 0.05;
-      V3 p(double dist, double lat, [double h = 0]) => track.position(dist, lat) + V3(0, h + 0.02, 0);
+      V3 p(double dist, double lat, [double h = 0]) => _roadPoint(dist, lat, h);
       final i = (d / step).round();
       // Verge, kerbs, road, lane dashes, barriers.
-      _poly(canvas, [p(d, -hw - 3), p(d, -hw - 1.2), p(d1, -hw - 1.2), p(d1, -hw - 3)], Draw.adjusted(_ground, 0.92));
-      _poly(canvas, [p(d, hw + 1.2), p(d, hw + 3), p(d1, hw + 3), p(d1, hw + 1.2)], Draw.adjusted(_ground, 0.92));
+      if (!lowDetail) {
+        _poly(canvas, [p(d, -hw - 3), p(d, -hw - 1.2), p(d1, -hw - 1.2), p(d1, -hw - 3)], Draw.adjusted(_ground, 0.92));
+        _poly(canvas, [p(d, hw + 1.2), p(d, hw + 3), p(d1, hw + 3), p(d1, hw + 1.2)], Draw.adjusted(_ground, 0.92));
+      }
       final kerb = i.isEven ? rgb(0.92, 0.2, 0.2) : rgb(0.97, 0.97, 0.97);
       _poly(canvas, [p(d, -hw - 1.2), p(d, -hw), p(d1, -hw), p(d1, -hw - 1.2)], kerb);
       _poly(canvas, [p(d, hw), p(d, hw + 1.2), p(d1, hw + 1.2), p(d1, hw)], kerb);
@@ -605,7 +727,7 @@ class TurboRaceScene extends GameScene {
           final rows = (prop.height / 3.2).floor();
           final cols = math.max(2, (prop.width / 3).floor());
           final c0 = _cam((a + b) * 0.5);
-          if (c0.z > 180) return;
+          if (c0.z > (lowDetail ? 70 : 180)) return;
           for (var row = 1; row < rows; row++) {
             for (var col = 0; col < cols; col++) {
               final u0 = (col + 0.25) / cols, u1 = (col + 0.75) / cols;
@@ -644,7 +766,14 @@ class TurboRaceScene extends GameScene {
     final r = radius * _focal / c.z;
     if (r < 0.4) return;
     final col = _fog(color, c.z);
+    if (lowDetail) {
+      _queueOval(s, r, r * squashY, Draw.adjusted(col, glow ? 1 : 0.85).toARGB32());
+      _queueOval(s + Offset(-r * 0.18, -r * 0.22 * squashY), r * 0.7, r * 0.65 * squashY,
+          Draw.adjusted(col, glow ? 1.1 : 1.08).toARGB32());
+      return;
+    }
     final rect = Rect.fromCenter(center: s, width: r * 2, height: r * 2 * squashY);
+    _flush(canvas);
     if (glow) canvas.drawOval(rect.inflate(r * 0.8), Draw.fill(col.withValues(alpha: 0.3)));
     canvas.drawOval(rect, Draw.fill(Draw.adjusted(col, glow ? 1 : 0.85)));
     canvas.drawOval(
@@ -665,6 +794,7 @@ class TurboRaceScene extends GameScene {
       if (c.z < _near) return;
       final s = _proj(c);
       final h = 1.4 * _focal / c.z;
+      _flush(canvas);
       Draw.text(canvas, '🐼 CHIHCHI TURBO RACE 🏁', s, h * 0.5);
     });
   }
@@ -680,6 +810,7 @@ class TurboRaceScene extends GameScene {
       opacity = (1 - collecting / 0.2).clamp(0, 1);
     }
     final spin = reduceMotion ? 1.0 : math.cos(time * math.pi).abs() * 0.85 + 0.15;
+    _flush(canvas);
     canvas.save();
     canvas.translate(s.dx, s.dy);
     canvas.scale(spin, 1);
@@ -743,10 +874,12 @@ class TurboRaceScene extends GameScene {
       _poly(canvas, pts, background, opacity: opacity);
       switch (face) {
         case GateText(:final text):
+          _flush(canvas);
           Draw.text(canvas, text, s, px * 0.72, opacity: opacity);
         case GateColor():
           break;
         case GateShape(:final shape):
+          _flush(canvas);
           _shapePath(canvas, shape, Rect.fromCenter(center: s, width: px * 0.7, height: px * 0.7),
               Draw.fill(rgb(1, 0.85, 0.2).withValues(alpha: opacity)));
       }
@@ -818,6 +951,7 @@ class TurboRaceScene extends GameScene {
       if (flame.z > _near) {
         final s = _proj(flame);
         final rr = 0.55 * _focal / flame.z * (0.8 + 0.3 * math.sin(time * 40));
+        _flush(canvas);
         canvas.drawCircle(s, rr * 1.5, Draw.fill(const Color(0x66FF9500)));
         canvas.drawCircle(s, rr, Draw.fill(const Color(0xFFFFD60A)));
       }
@@ -830,6 +964,7 @@ class TurboRaceScene extends GameScene {
       final face = index == 0 ? playerFace : null;
       if (face != null) {
         final rect = Rect.fromCircle(center: s, radius: 0.55 * px);
+        _flush(canvas);
         canvas.drawCircle(s, 0.6 * px, Draw.fill(const Color(0xFFFFFFFF)));
         canvas.save();
         canvas.clipPath(Path()..addOval(rect));
@@ -837,13 +972,16 @@ class TurboRaceScene extends GameScene {
             Paint()..filterQuality = FilterQuality.medium);
         canvas.restore();
       } else {
+        _flush(canvas);
         Draw.text(canvas, racer.face, s, 1.1 * px, opacity: opacity);
       }
-      if (index > 0 && head.z < 90) {
+      if (index > 0 && head.z < (lowDetail ? 40 : 90)) {
         final tag = '${racer.face} ${racer.name(language)}';
-        final fs = math.max(9.0, 0.5 * px);
+        // Bigger as the car comes closer, but never a banner across the screen when it's alongside.
+        final fs = (0.5 * px).clamp(9.0, 24.0);
         final m = Draw.measure(tag, fs);
         final rect = Rect.fromCenter(center: s + Offset(0, -0.95 * px), width: m.width + fs, height: fs * 1.5);
+        _flush(canvas);
         canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(fs)), Draw.fill(paint.withValues(alpha: 0.85 * opacity)));
         Draw.text(canvas, tag, rect.center, fs, opacity: opacity);
       }

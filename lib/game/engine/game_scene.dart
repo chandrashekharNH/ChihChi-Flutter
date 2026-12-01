@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -94,6 +95,10 @@ abstract class GameScene extends ChangeNotifier {
   double timeScale = 1;
   final timeline = Timeline();
   bool reduceMotion = false;
+
+  /// Below 1, the scene is drawn into a smaller image and scaled up to fill the view: far fewer
+  /// pixels for a slow graphics chip to fill (a 2015 TV), slightly softer picture. 1 elsewhere.
+  double renderScale = 1;
 
   /// Called when the view first gets a size and whenever it changes.
   void resize(Size newSize) {}
@@ -362,7 +367,24 @@ class _ScenePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    scene.render(canvas);
+    final k = scene.renderScale;
+    if (k < 1 && size.width > 0 && size.height > 0) {
+      final recorder = PictureRecorder();
+      final small = Canvas(recorder)..scale(k);
+      scene.render(small);
+      final picture = recorder.endRecording();
+      final image = picture.toImageSync((size.width * k).ceil(), (size.height * k).ceil());
+      picture.dispose();
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        Offset.zero & size,
+        Paint()..filterQuality = FilterQuality.low,
+      );
+      image.dispose();
+    } else {
+      scene.render(canvas);
+    }
     final target = ring?.call();
     if (target != null) _paintRing(canvas, target, scene.time);
   }
