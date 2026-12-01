@@ -9,6 +9,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
 import 'core/app_state.dart';
+import 'core/device_profile.dart';
 import 'core/localization/localized.dart';
 import 'core/store/entitlement_manager.dart';
 import 'core/store/free_uses.dart';
@@ -39,6 +40,7 @@ Future<void> main() async {
 
   final progress = ProgressService();
   await progress.load();
+  final device = await DeviceProfile.load();
   final appState = AppState();
   final entitlements = EntitlementManager();
   final freeUses = FreeUses();
@@ -50,6 +52,7 @@ Future<void> main() async {
     entitlements: entitlements,
     store: StoreManager(entitlements),
     freeUses: freeUses,
+    device: device,
   ));
 }
 
@@ -61,6 +64,7 @@ class ChihChiApp extends StatefulWidget {
     required this.entitlements,
     required this.store,
     required this.freeUses,
+    this.device = DeviceProfile.handheld,
   });
 
   final AppState appState;
@@ -68,6 +72,7 @@ class ChihChiApp extends StatefulWidget {
   final EntitlementManager entitlements;
   final StoreManager store;
   final FreeUses freeUses;
+  final DeviceProfile device;
 
   @override
   State<ChihChiApp> createState() => _ChihChiAppState();
@@ -139,6 +144,7 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        Provider<DeviceProfile>.value(value: widget.device),
         ChangeNotifierProvider.value(value: widget.appState),
         ChangeNotifierProvider.value(value: widget.progress),
         ChangeNotifierProvider.value(value: _updates),

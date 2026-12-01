@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../core/device_profile.dart';
 import '../../core/store/entitlement_manager.dart';
 import '../../data/storage/player_progress.dart';
 import '../../domain/models/app_language.dart';
@@ -339,7 +340,9 @@ class _ChildProfileViewState extends State<ChildProfileView> {
             ),
           ),
         ]),
-        ParentSection(
+        // No name recording on a TV: there is no microphone.
+        if (DeviceProfile.of(context).supportsMicrophone)
+          ParentSection(
           header: ParentText.nameVoice.resolve(language),
           footer: ParentText.nameVoiceFooter.resolve(language),
           children: [

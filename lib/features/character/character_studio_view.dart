@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../core/device_profile.dart';
 import '../../core/localization/localized.dart';
 import '../../core/ui/kid_text.dart';
 import '../../core/ui/palette.dart';
@@ -180,7 +181,8 @@ class _CharacterStudioViewState extends State<CharacterStudioView> {
         child: Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 6, children: [
           _chip('🎲 ${CharacterText.surpriseMe.resolve(language)}',
               () => _update((look) => _copyInto(look, AvatarAppearance.randomLook()))),
-          _chip('📸 ${CharacterText.fromMyPhoto.resolve(language)}', _photo),
+          if (DeviceProfile.of(context).supportsCamera)
+            _chip('📸 ${CharacterText.fromMyPhoto.resolve(language)}', _photo),
         ]),
       ),
     ]);

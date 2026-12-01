@@ -3,6 +3,7 @@ import 'package:chihchi/core/ui/emoji_text.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../core/device_profile.dart';
 import '../../core/ui/kid_text.dart';
 import '../../domain/models/app_language.dart';
 import '../../domain/models/ui_text.dart';
@@ -148,6 +149,8 @@ class _ChildNameViewState extends State<ChildNameView> with SingleTickerProvider
     return Column(key: const ValueKey('form'), children: [
       Text(UIText.whatsYourName.resolve(language), textAlign: TextAlign.center, style: kid(28, color: Colors.white)),
       const SizedBox(height: 22),
+      // On a TV there is no microphone: the name is only typed.
+      if (DeviceProfile.of(context).supportsMicrophone) ...[
       DefaultTextStyle.merge(
         style: const TextStyle(color: Colors.white),
         child: NameVoiceRecordButton(
@@ -177,6 +180,7 @@ class _ChildNameViewState extends State<ChildNameView> with SingleTickerProvider
       Text(UIText.orTypeIt.resolve(language),
           style: kid(15, weight: FontWeight.w700, color: Colors.white.withValues(alpha: 0.85))),
       const SizedBox(height: 22),
+      ],
       TextField(
         controller: _name,
         focusNode: _focus,

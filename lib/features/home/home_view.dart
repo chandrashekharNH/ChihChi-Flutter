@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../core/device_profile.dart';
 import '../../core/ui/kid_text.dart';
 import '../../domain/models/game_type.dart';
 import '../../domain/models/home_game.dart';
@@ -346,7 +347,9 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
   }
 
   Widget _gameCards(AppState appState) {
-    final games = HomeGame.values;
+    // No World Explorer (AR) card on a TV: it needs a camera the child can point.
+    final supportsCamera = DeviceProfile.of(context).supportsCamera;
+    final games = [for (final g in HomeGame.values) if (supportsCamera || g != HomeGame.arHunt) g];
     final paired = games.length - games.length % 2;
     final rows = <Widget>[];
     for (var i = 0; i < paired; i += 2) {
