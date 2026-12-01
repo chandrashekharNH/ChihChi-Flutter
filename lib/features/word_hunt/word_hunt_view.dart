@@ -15,6 +15,7 @@ import '../common/play_boost_hud.dart';
 import '../common/wrong_catch_card.dart';
 import '../settings/language_switch_button.dart';
 import 'word_hunt_view_model.dart';
+import '../../core/device_profile.dart';
 import '../../core/tv/tv_tappable.dart';
 import '../../core/tv/tv_game_keys.dart';
 
@@ -124,7 +125,10 @@ class _WordHuntViewState extends State<WordHuntView> {
           isComplete: vm.isLevelCompleted,
           bottomInset: 50,
           child: Stack(children: [
-            Positioned.fill(child: GameView(scene: vm.scene..topInset = MediaQuery.paddingOf(context).top)),
+            Positioned.fill(child: GameView(
+                scene: vm.scene
+                  ..topInset = MediaQuery.paddingOf(context).top
+                  ..fitSpeedToHeight = DeviceProfile.of(context).isTv)),
             Positioned.fill(
               child: PlayBoostHUD(
                 boost: vm.boost,

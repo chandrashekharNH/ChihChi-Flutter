@@ -27,6 +27,13 @@ class WordHuntScene extends GameScene {
   /// The status bar height, set by the view. The "Find this" banner sits below it.
   double topInset = 0;
 
+  /// TV: the play area is wide but short, so pictures would fall out in half the time they take on
+  /// a phone. When set, their speed is scaled to the area's height to keep the same time on screen.
+  bool fitSpeedToHeight = false;
+
+  /// The play-area height a phone in portrait gives; speeds are tuned for it.
+  static const _phonePlayHeight = 560.0;
+
   /// Pictures stay below the top bar and the "Find this" banner.
   double get _topSafe => 172 + topInset;
 
@@ -108,6 +115,12 @@ class WordHuntScene extends GameScene {
     _highlighted = null;
   }
 
+  double get _heightFactor {
+    if (!fitSpeedToHeight) return 1;
+    final playHeight = size.height - _bottomSafe - _topSafe;
+    return (playHeight / _phonePlayHeight).clamp(0.4, 1.0).toDouble();
+  }
+
   double get _objectScale => _objects.length <= 5 ? 1.0 : (_objects.length <= 8 ? 0.95 : 0.85);
 
   void _spawn() {
@@ -124,7 +137,7 @@ class WordHuntScene extends GameScene {
       node.position = Offset(x, -(i * 70 + _random.nextDouble() * 100));
       // A random direction, at this level's speed (give or take a little).
       final angle = _random.nextDouble() * 2 * math.pi;
-      final speed = math.max(_fallSpeed, 60) * (0.8 + _random.nextDouble() * 0.35);
+      final speed = math.max(_fallSpeed, 60) * (0.8 + _random.nextDouble() * 0.35) * _heightFactor;
       node.velocity = Offset(math.cos(angle) * speed, math.sin(angle) * speed);
       node.nextDirectionChange = 0.8 + _random.nextDouble() * 1.2;
       node.lifetime = double.infinity;
