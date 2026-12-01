@@ -86,3 +86,37 @@ Game rules, levels, difficulty, progress storage, child profiles, audio/TTS, pur
 3. **Games** — `RemoteControlLayer` in `GameScene`/`GameView`, then each game's targets.
 4. **Gamepad** — analog steering/aiming, button mapping.
 5. **TV polish + release** — overscan, emulator/device pass, Play Console TV screenshots + TV review.
+
+## Status (2026-12-01)
+
+All five phases are implemented on `tv/android-tv`. Built and checked on a Google TV emulator
+(Android 14, 1080p) with the remote's key codes, in debug and release builds, and on a Pixel 9 Pro
+emulator (phone) to confirm phones behave exactly as before.
+
+What was changed from the plan while testing:
+- Focus rings are always on for TVs (`FocusHighlightStrategy.alwaysTraditional`); Flutter treats
+  Android as touch-first and otherwise never shows them.
+- The first remote press on a screen chooses its first button; arrows scroll long lists so buttons
+  not yet built (Parent Dashboard → Settings) can be reached (`TvDirectionalFocusAction`).
+- In games, Left / Right / OK never leave the game (no accidental Pause); Up / Down reach the
+  screen's buttons. Overlay main buttons (Resume, Continue, Start Race) take focus on TV.
+- Back's key-up is swallowed when Back was used in the game (Android acts on Back on key-up).
+- Turbo Race drives itself on TV from the start (no "Hold to drive" hint).
+- Catch World pictures move at a speed scaled to the TV's short play area (they fell out in under
+  half the phone time). Learn Blaster's touch tip ("Hold the gun…") is hidden on TV.
+- Parent gate on TV: its own number pad (the system keyboard covered the question).
+- The camera plugin declared `camera.any` as required, which would hide the app from TVs on
+  Google Play; the manifest overrides it.
+
+Tested on the emulator: first launch, home, all route maps, Catch Letter, Catch World, Learn Blaster
+(incl. controller A), Build the Picture (lift / carry / drop / Back puts back), Turbo Race (steer,
+pause/resume), character studio, parent gate, dashboard, parent settings.
+
+## Still open
+- Real-device pass on a Google TV / Android TV box, and a physical game controller (analog stick
+  and triggers could only be wired, not felt, on the emulator).
+- A designed 320×180 TV banner (current one is cropped from the Play feature graphic).
+- Google Play Console: add the Android TV form factor, TV screenshots (1920×1080) and opt in to TV
+  distribution; Google reviews TV quality separately.
+- Wording that mentions AR Explorer / My Photo puzzles in the Full Adventure description is shown on
+  TV too (translated text, left as is).

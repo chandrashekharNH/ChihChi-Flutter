@@ -89,6 +89,11 @@ class LearnBlasterScene extends GameScene {
   /// Shows the "hold the gun" pulse on the first round.
   bool showsTip = false;
 
+  /// False on a TV: the "hold the gun" hand is a touch tip; the remote's lock-on ring shows the way.
+  bool touchTips = true;
+
+  bool get _tip => showsTip && touchTips;
+
   static const _camera = _V3(0, 1.7, 4);
   static const _roomHalfWidth = 5.0, _roomHeight = 5.0, _backZ = -5.0;
   static const _balloonWidth = 1.0, _balloonHeight = 1.25;
@@ -793,15 +798,15 @@ class LearnBlasterScene extends GameScene {
 
   void _drawGrabRing(Canvas canvas) {
     final c = blasterPoint + Offset(0, -size.height * 0.02);
-    final pulse = showsTip ? 1 + 0.06 * (1 - math.cos(time * 2 * math.pi / 1.4)) : 1.0;
+    final pulse = _tip ? 1 + 0.06 * (1 - math.cos(time * 2 * math.pi / 1.4)) : 1.0;
     final r = 65 * pulse;
-    final paint = Draw.stroke(Color.fromRGBO(255, 255, 255, showsTip ? 0.8 : 0.36), 3);
+    final paint = Draw.stroke(Color.fromRGBO(255, 255, 255, _tip ? 0.8 : 0.36), 3);
     const dashes = 24;
     for (var i = 0; i < dashes; i++) {
       final a = i * 2 * math.pi / dashes;
       canvas.drawArc(Rect.fromCircle(center: c, radius: r), a, 2 * math.pi / dashes * 0.55, false, paint);
     }
-    if (showsTip) Draw.text(canvas, '✋', c + Offset(0, -r - 4), 30);
+    if (_tip) Draw.text(canvas, '✋', c + Offset(0, -r - 4), 30);
   }
 
   void _drawCrosshair(Canvas canvas) {
