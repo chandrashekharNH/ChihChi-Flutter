@@ -19,7 +19,8 @@ import 'tv_photo_browser.dart';
 
 /// "My Photo Puzzle": the child takes a photo (or picks one) and plays it as a puzzle. The photo
 /// is only held in memory for the puzzle and is never saved or shared. On a TV there is no
-/// camera: the photo comes from the TV's own pictures.
+/// camera: the photo comes from the TV's own pictures, and the card is hidden on TVs that can't
+/// show them (newer Android TVs, whose photo picker can't be used with a remote).
 class PhotoPuzzleCard extends StatefulWidget {
   const PhotoPuzzleCard({super.key, this.isCompact = false, this.isLocked = false, this.onLocked, required this.onPhoto});
 
@@ -37,6 +38,20 @@ class PhotoPuzzleCard extends StatefulWidget {
 
 class _PhotoPuzzleCardState extends State<PhotoPuzzleCard> {
   bool _preparing = false;
+
+  /// TVs only: whether this TV can show its pictures (asked once; hidden until it answers).
+  bool? _tvHasPhotos;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_tvHasPhotos == null && DeviceProfile.of(context).isTv) {
+      _tvHasPhotos = false;
+      TvPhotos.source().then((source) {
+        if (mounted) setState(() => _tvHasPhotos = source == TvPhotoSource.browser);
+      });
+    }
+  }
 
   Future<void> _pick(ImageSource source) async {
     context.read<AppState>().audioService.playEffect(SoundEffect.buttonTap);
@@ -63,23 +78,10 @@ class _PhotoPuzzleCardState extends State<PhotoPuzzleCard> {
     }
   }
 
-  /// TVs: ChihChi's own grid of the TV's pictures, or the TV's photo picker when it has one.
+  /// TVs: ChihChi's own grid of the TV's pictures.
   Future<List<int>?> _pickOnTv() async {
-    switch (await TvPhotos.source()) {
-      case TvPhotoSource.browser:
-        if (!mounted) return null;
-        return Navigator.of(context).push<Uint8List>(MaterialPageRoute(builder: (_) => const TvPhotoBrowser()));
-      case TvPhotoSource.system:
-        final file = await ImagePicker().pickImage(
-            source: ImageSource.gallery, maxWidth: PuzzleArtRenderer.pixelSize, maxHeight: PuzzleArtRenderer.pixelSize);
-        return file == null ? null : await file.readAsBytes();
-      case TvPhotoSource.none:
-        if (mounted) {
-          final language = context.read<AppState>().language;
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(UIText.tvPhotosNoPicker.resolve(language))));
-        }
-        return null;
-    }
+    if (!mounted) return null;
+    return Navigator.of(context).push<Uint8List>(MaterialPageRoute(builder: (_) => const TvPhotoBrowser()));
   }
 
   /// Shrinks photos to the puzzle's canvas size (orientation is already applied by the picker).
@@ -100,6 +102,7 @@ class _PhotoPuzzleCardState extends State<PhotoPuzzleCard> {
   @override
   Widget build(BuildContext context) {
     final language = context.watch<AppState>().language;
+    if (DeviceProfile.of(context).isTv && _tvHasPhotos != true) return const SizedBox.shrink();
     final showsCamera = DeviceProfile.of(context).supportsCamera;
     Widget pill(String title, IconData icon, ImageSource source) => Semantics(
           button: true,

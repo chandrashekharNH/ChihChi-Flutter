@@ -9,8 +9,9 @@ import 'package:provider/provider.dart';
 
 /// A pretend TV photo library on the `chihchi/tv_photos` channel.
 class _FakeTv {
-  _FakeTv({this.allowed = false, this.photos = const [1, 2, 3], this.allowWhenAsked = true});
+  _FakeTv({this.allowed = false, this.photos = const [1, 2, 3], this.allowWhenAsked = true, this.source = 'browser'});
   bool allowed;
+  final String source;
   final bool allowWhenAsked;
   final List<int> photos;
   int asked = 0;
@@ -27,7 +28,7 @@ class _FakeTv {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('chihchi/tv_photos'),
       (call) async => switch (call.method) {
-        'source' => 'browser',
+        'source' => source,
         'hasPermission' => allowed,
         'requestPermission' => () {
             asked++;
@@ -55,10 +56,20 @@ void main() {
       .setMockMethodCallHandler(const MethodChannel('chihchi/tv_photos'), null));
 
   testWidgets('on a TV the photo card has no camera button, only Choose Photo', (tester) async {
+    _FakeTv().install();
     await tester.pumpWidget(_app(PhotoPuzzleCard(onPhoto: (_) {})));
+    await tester.pumpAndSettle();
     expect(find.text('Take Photo'), findsNothing);
     expect(find.text('Choose Photo'), findsOneWidget);
     expect(find.text('Choose a picture and turn it into a puzzle!'), findsOneWidget);
+  });
+
+  testWidgets('on a newer TV whose photo picker ignores the remote, the card is hidden', (tester) async {
+    _FakeTv(source: 'none').install();
+    await tester.pumpWidget(_app(PhotoPuzzleCard(onPhoto: (_) {})));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose Photo'), findsNothing);
+    expect(find.text('Take Photo'), findsNothing);
   });
 
   testWidgets('on a phone both buttons stay', (tester) async {

@@ -199,7 +199,6 @@ class UIText {
   static final tvPhotosAsk = L('To make a puzzle from a photo, ChihChi needs to see the pictures on this TV. They never leave the TV.');
   static final tvPhotosAllow = L('Allow');
   static final tvPhotosNone = L('No photos on this TV yet. Add some with a USB stick, then try again.');
-  static final tvPhotosNoPicker = L("This TV can't choose photos.");
 
   // Saying your name
   static final holdAndSayName = L('Hold 🎤 and say your name');

@@ -3,7 +3,6 @@ package com.chihchi.chihchi
 import android.Manifest
 import android.app.Activity
 import android.content.ContentUris
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -42,14 +41,12 @@ class TvPhotos(private val activity: Activity) : MethodChannel.MethodCallHandler
         }
     }
 
-    /** "browser" (ChihChi's own grid), "system" (the TV's photo picker) or "none". */
-    private fun source(): String {
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) return "browser"
-        val intent = Intent(MediaStore.ACTION_PICK_IMAGES)
-        val handlers = activity.packageManager.queryIntentActivities(intent, 0)
-        val real = handlers.any { !it.activityInfo.packageName.contains("frameworkpackagestubs") }
-        return if (real) "system" else "none"
-    }
+    /**
+     * "browser" (ChihChi's own grid, up to Android 12) or "none". Newer TVs' photo picker can't be
+     * used with a remote, and reading pictures there needs a photo permission Play restricts.
+     */
+    private fun source(): String =
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) "browser" else "none"
 
     private fun hasPermission(): Boolean =
         activity.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED

@@ -5,10 +5,8 @@ enum TvPhotoSource {
   /// ChihChi's own grid of the TV's pictures (TVs up to Android 12).
   browser,
 
-  /// The TV's own photo picker (newer TVs that have one).
-  system,
-
-  /// This TV can't choose photos.
+  /// This TV can't choose photos with the remote (newer TVs: their photo picker ignores the
+  /// remote, and reading pictures ourselves would need a photo permission Google Play restricts).
   none,
 }
 
@@ -20,7 +18,6 @@ class TvPhotos {
     try {
       return switch (await _channel.invokeMethod<String>('source')) {
         'browser' => TvPhotoSource.browser,
-        'system' => TvPhotoSource.system,
         _ => TvPhotoSource.none,
       };
     } catch (_) {
