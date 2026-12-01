@@ -55,7 +55,10 @@ class ParentSettingsView extends StatelessWidget {
         );
     return ParentPage(title: ParentText.parentSettings.resolve(language), children: [
       ParentSection(
-        footer: (entitlements.isPremium ? StoreText.unlockedHere : StoreText.freeVersion).resolve(language),
+        footer: (entitlements.isPremium
+                ? StoreText.unlockedHere
+                : (DeviceProfile.of(context).supportsCamera ? StoreText.freeVersion : StoreText.freeVersionTv))
+            .resolve(language),
         children: [
           link(Icons.workspace_premium, StoreText.title.resolve(language), () => push(const FullAdventureView()),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [

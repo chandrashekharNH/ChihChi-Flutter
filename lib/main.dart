@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import 'core/app_state.dart';
 import 'core/device_profile.dart';
+import 'core/ui/emoji_font.dart';
 import 'core/tv/tv_directional_focus.dart';
 import 'core/localization/localized.dart';
 import 'core/store/entitlement_manager.dart';
@@ -42,6 +43,7 @@ Future<void> main() async {
   final progress = ProgressService();
   await progress.load();
   final device = await DeviceProfile.load();
+  EmojiFont.configure(isAndroid: Platform.isAndroid, androidSdk: await DeviceProfile.androidSdk());
   // A TV has no touchscreen: always show which button the remote is on.
   if (device.isTv) FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
   final appState = AppState();
@@ -190,6 +192,8 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
 
   static ThemeData _theme(Brightness brightness) => ThemeData(
         brightness: brightness,
+        // Older Android: the bundled colour emoji, so no emoji shows as an empty box.
+        fontFamilyFallback: EmojiFont.fallback,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF7A5AF8), brightness: brightness),
         useMaterial3: true,
         pageTransitionsTheme: const PageTransitionsTheme(builders: {

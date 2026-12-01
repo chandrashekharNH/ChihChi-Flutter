@@ -10,6 +10,7 @@ import '../../services/progress/progress_service.dart';
 import '../ar_explorer/ar_explorer_progress_store.dart';
 import 'parent_components.dart';
 import 'parent_text.dart';
+import '../../core/device_profile.dart';
 import '../../core/tv/tv_tappable.dart';
 
 /// Language, audio and game-experience controls. Each control changes the same saved setting and
@@ -175,6 +176,8 @@ class _ParentControlsViewState extends State<ParentControlsView> with WidgetsBin
           toggle(ParentText.reducePuzzleMotion.resolve(language), progress.progress.reducedMotion, progress.setReducedMotion),
         ],
       ),
+      // AR Explorer isn't on a TV (no camera), so neither are its settings.
+      if (DeviceProfile.of(context).supportsCamera)
       ParentSection(
         header: ParentText.arExplorer.resolve(language),
         footer: ParentPlatformText.arExplorerFooter.resolve(language),

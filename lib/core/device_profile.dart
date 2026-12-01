@@ -37,6 +37,18 @@ class DeviceProfile {
     }
   }
 
+  /// The Android version (API level), or 0 elsewhere / when unknown.
+  static Future<int> androidSdk() async {
+    if (!Platform.isAndroid) return 0;
+    try {
+      return await _channel.invokeMethod<int>('sdkInt') ?? 0;
+    } on PlatformException {
+      return 0;
+    } on MissingPluginException {
+      return 0;
+    }
+  }
+
   /// Asks Android whether this is a TV. Any other platform, or any failure, is a handheld.
   static Future<DeviceProfile> load() async {
     if (!Platform.isAndroid) return handheld;

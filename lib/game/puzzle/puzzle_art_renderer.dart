@@ -6,6 +6,7 @@ import 'package:flutter/painting.dart';
 import '../../core/ui/palette.dart';
 import '../../domain/models/puzzle_models.dart';
 import 'puzzle_generator.dart';
+import '../../core/ui/emoji_font.dart';
 
 /// A drawn puzzle picture. `base` is everything except the living elements, which are drawn on top
 /// in `full` and animated separately when the puzzle is finished.
@@ -290,7 +291,14 @@ class PuzzleArtRenderer {
     TextPainter painter(Paint? foreground, Color? color, List<Shadow>? shadows) => TextPainter(
           text: TextSpan(
             text: text,
-            style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w900, foreground: foreground, color: color, shadows: shadows, height: 1),
+            style: TextStyle(
+                fontSize: fontSize,
+                fontWeight: FontWeight.w900,
+                foreground: foreground,
+                color: color,
+                shadows: shadows,
+                height: 1,
+                fontFamilyFallback: EmojiFont.fallback),
           ),
           textDirection: TextDirection.ltr,
         )..layout();
@@ -315,7 +323,7 @@ class PuzzleArtRenderer {
       _ellipse(c, Rect.fromLTWH(center.dx - fontSize * 0.34, center.dy + fontSize * 0.36, fontSize * 0.68, fontSize * 0.12), _c(0, 0, 0, 0.14));
     }
     final painter = TextPainter(
-      text: TextSpan(text: e.emoji, style: TextStyle(fontSize: fontSize, height: 1)),
+      text: TextSpan(text: e.emoji, style: TextStyle(fontSize: fontSize, height: 1, fontFamilyFallback: EmojiFont.fallback)),
       textDirection: TextDirection.ltr,
     )..layout();
     painter.paint(c, center - Offset(painter.width / 2, painter.height / 2));

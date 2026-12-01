@@ -47,6 +47,9 @@ class StoreText {
   static final unlockedHere = L('Full Adventure is unlocked on this device.');
   static final freeVersion = L(
       'Free version: the first 10 levels of every game, including AR Explorer, plus 10 Free Play and 10 My Photo puzzles.');
+
+  /// On a TV there is no AR Explorer or My Photo Puzzle.
+  static final freeVersionTv = L('Free version: the first 10 levels of every game, plus 10 Free Play puzzles.');
   static Localized get paymentsFooter => _android
       ? L('Payments are handled by Google Play. Buying or restoring needs an internet connection; after that, everything plays offline.')
       : L('Payments are handled by Apple. Buying or restoring needs an internet connection; after that, everything plays offline.');

@@ -23,6 +23,7 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "isTv" -> result.success(isTv())
                 "isLowPower" -> result.success(isLowPower())
+                "sdkInt" -> result.success(Build.VERSION.SDK_INT)
                 else -> result.notImplemented()
             }
         }

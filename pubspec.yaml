@@ -86,9 +86,18 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Full colour emoji for older Android (9–12 and TVs), whose built-in emoji are missing newer
+  # pictures such as 🧩. Noto Color Emoji, SIL Open Font License (assets/fonts/NotoColorEmoji-LICENSE.txt),
+  # trimmed to emoji only (U+2000 and up) so it never replaces letters, digits or spaces.
+  fonts:
+    - family: NotoColorEmoji
+      fonts:
+        - asset: assets/fonts/NotoColorEmoji.ttf
+
   assets:
     - assets/i18n/
     - assets/language_packs/
+    - assets/fonts/NotoColorEmoji-LICENSE.txt
 
   # To add assets to your application, add an assets section, like this:
   # assets:
