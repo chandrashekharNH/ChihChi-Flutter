@@ -15,10 +15,14 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var gamepad: MethodChannel? = null
     private var lastAxes: Triple<Float, Float, Float>? = null
+    private var photos: TvPhotos? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         gamepad = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "chihchi/gamepad")
+        photos = TvPhotos(this).also {
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "chihchi/tv_photos").setMethodCallHandler(it)
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "chihchi/device").setMethodCallHandler { call, result ->
             when (call.method) {
                 "isTv" -> result.success(isTv())
@@ -26,6 +30,12 @@ class MainActivity : FlutterActivity() {
                 "sdkInt" -> result.success(Build.VERSION.SDK_INT)
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (photos?.onPermissionResult(requestCode, grantResults) != true) {
+            super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         }
     }
 

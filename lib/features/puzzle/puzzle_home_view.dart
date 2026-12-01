@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
-import '../../core/device_profile.dart';
 import '../../core/store/entitlement_manager.dart';
 import '../../core/store/free_uses.dart';
 import '../../core/store/premium_access.dart';
@@ -92,8 +91,6 @@ class _PuzzleHomeViewState extends State<PuzzleHomeView> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _measureBar());
 
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    // No My Photo Puzzle on a TV: there is no camera or photo library.
-    final showsPhoto = DeviceProfile.of(context).supportsCamera;
     // My Photo Puzzle is free 10 times; after that it asks a grown-up first.
     final photoCard = PhotoPuzzleCard(
       isCompact: true,
@@ -116,9 +113,7 @@ class _PuzzleHomeViewState extends State<PuzzleHomeView> {
       accessory: Column(mainAxisSize: MainAxisSize.min, children: [
         // On wide screens (tablets in landscape) difficulty and photo share one row so the
         // header leaves more of the map visible.
-        if (!showsPhoto)
-          _difficultyPicker(progress, language)
-        else if (wide)
+        if (wide)
           Row(children: [
             SizedBox(width: 480, child: _difficultyPicker(progress, language)),
             const SizedBox(width: 12),
