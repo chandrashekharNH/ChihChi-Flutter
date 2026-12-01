@@ -25,6 +25,32 @@ class _Prop {
   final double width, height, depth;
   final Color color;
   final int seed;
+
+  /// How far it reaches from its middle along the ground (a circle around the whole footprint).
+  double get reach => switch (kind) {
+        _PropKind.house => math.sqrt(width * width + depth * depth) / 2 + 0.5,
+        _PropKind.tower => math.sqrt(width * width + depth * depth) / 2,
+        _PropKind.tree => 2.6,
+        _PropKind.bush => 1.3,
+        _PropKind.parkedCar => 2.1,
+        _PropKind.lamp => 0.3, // the pole; its arm reaches over the kerb 6 m up
+        _PropKind.trafficLight => 0.5,
+        _PropKind.pillar => 0.9,
+      };
+
+  /// The highest point, roughly.
+  double get top => switch (kind) {
+        _PropKind.house => height + 2.6,
+        _PropKind.tree => height + 5,
+        _PropKind.bush => 1.5,
+        _PropKind.parkedCar => 1.6,
+        _PropKind.lamp => 6,
+        _PropKind.trafficLight => 5.7,
+        _ => height,
+      };
+
+  _Prop placed(V3 at, V3 facing) =>
+      _Prop(kind, at, facing, width: width, height: height, depth: depth, color: color, seed: seed);
 }
 
 class _GateView {
@@ -41,6 +67,15 @@ class _Confetti {
   _Confetti(this.position, this.velocity, this.color);
   Offset position, velocity;
   final Color color;
+  double age = 0;
+}
+
+/// A spark (bright, short-lived) or a puff of tyre smoke, in the world.
+class _Bit {
+  _Bit(this.position, this.velocity, this.life, {this.smoke = false});
+  V3 position, velocity;
+  final double life;
+  final bool smoke;
   double age = 0;
 }
 
@@ -96,21 +131,25 @@ class TurboRaceScene extends GameScene {
   final List<_Confetti> _confetti = [];
   double _hop = 0;
   final _random = math.Random();
+  final List<_Bit> _bits = [];
+  double _shake = 0;
+  double _smokeTimer = 0;
+  double _sparkTimer = 0;
 
   // Colours
   late final (Color, Color) _sky = switch (race.sky) {
-    TurboSky.sunny => (rgb(0.25, 0.55, 0.95), rgb(0.78, 0.9, 1)),
-    TurboSky.bright => (rgb(0.3, 0.62, 1), rgb(0.86, 0.94, 1)),
-    TurboSky.cloudy => (rgb(0.5, 0.6, 0.72), rgb(0.82, 0.86, 0.9)),
-    TurboSky.sunset => (rgb(0.35, 0.25, 0.6), rgb(1, 0.62, 0.35)),
+    TurboSky.sunny => (rgb(0.12, 0.48, 1), rgb(0.72, 0.9, 1)),
+    TurboSky.bright => (rgb(0.18, 0.58, 1), rgb(0.82, 0.95, 1)),
+    TurboSky.cloudy => (rgb(0.42, 0.56, 0.74), rgb(0.8, 0.86, 0.92)),
+    TurboSky.sunset => (rgb(0.32, 0.18, 0.62), rgb(1, 0.58, 0.32)),
   };
   Color get _horizon => _sky.$2;
   late final Color _ground = switch (race.environment) {
-    TurboEnvironment.suburbs => rgb(0.42, 0.68, 0.32),
-    TurboEnvironment.downtown => rgb(0.62, 0.64, 0.62),
-    TurboEnvironment.busyCity => rgb(0.58, 0.6, 0.6),
-    TurboEnvironment.cityBridge => rgb(0.46, 0.66, 0.36),
-    TurboEnvironment.sunsetCity => rgb(0.52, 0.5, 0.5),
+    TurboEnvironment.suburbs => rgb(0.36, 0.72, 0.28),
+    TurboEnvironment.downtown => rgb(0.6, 0.63, 0.62),
+    TurboEnvironment.busyCity => rgb(0.56, 0.6, 0.6),
+    TurboEnvironment.cityBridge => rgb(0.4, 0.7, 0.32),
+    TurboEnvironment.sunsetCity => rgb(0.52, 0.48, 0.5),
   };
   bool get _isCity => race.environment != TurboEnvironment.suburbs && race.environment != TurboEnvironment.cityBridge;
   static final _lightDir = const V3(0.45, 0.85, 0.3).normalized;
@@ -128,47 +167,68 @@ class TurboRaceScene extends GameScene {
     };
     final g = SeededRandom(seed);
     final spacing = env == TurboEnvironment.suburbs ? 16.0 : 20.0;
-    final roadPoints = track.samples(5);
-    bool clear(V3 spot, double radius) {
-      final limit = radius * radius;
+    // Every 2 m of road, so a building can't slip in between two checked points.
+    final roadPoints = track.samples(2);
+    // How far a spot is from the nearest road centre at ground level (raised road is skipped:
+    // things may stand under a bridge, never on a road at their own height).
+    double roadDistance(V3 spot, {double below = double.infinity}) {
+      var best = double.infinity;
       for (final p in roadPoints) {
+        if (p.y >= below) continue;
         final dx = p.x - spot.x, dz = p.z - spot.z;
-        if (dx * dx + dz * dz <= limit) return false;
+        best = math.min(best, dx * dx + dz * dz);
       }
-      return true;
+      return math.sqrt(best);
     }
 
+    // The barrier stands at halfWidth + 2.6; nothing may reach closer to the road than this.
+    const keepOut = TurboTrack.halfWidth + 3.4;
     for (var d = 10.0; d < track.length; d += spacing) {
       for (final side in const [-1.0, 1.0]) {
-        final offset = TurboTrack.halfWidth + 7 + g.next() * 14;
+        final roll = g.next();
+        final prop = _prop(roll, g, V3.zero, V3.zero);
+        if (prop == null) continue;
+        // Placed by its own size: the whole building stays off the road, not just its middle.
+        final reach = prop.reach;
+        final offset = keepOut + reach + 0.5 + g.next() * 10;
         final base = track.centre(d) + track.right(d) * (side * offset);
         final spot = V3(base.x, 0, base.z);
-        final roll = g.next();
-        if (!clear(spot, TurboTrack.halfWidth + 6)) continue;
+        // Where the track bends back on itself another stretch of road can be close: skip those.
+        if (roadDistance(spot, below: prop.top + 1) < keepOut + reach) continue;
         // Face the road.
-        final facing = track.right(d) * -side;
-        final prop = _prop(roll, g, spot, facing);
-        if (prop != null) _props.add(prop);
+        _props.add(prop.placed(spot, track.right(d) * -side));
       }
       // Street lamps and traffic lights just outside the barrier in city races.
       if (env != TurboEnvironment.suburbs && d.toInt() % 60 < spacing.toInt()) {
         final side = (d / 60).floor().isEven ? 1.0 : -1.0;
         final spot = track.position(d, side * (TurboTrack.halfWidth + 3.4));
-        _props.add(_Prop(env == TurboEnvironment.busyCity ? _PropKind.trafficLight : _PropKind.lamp, V3(spot.x, 0, spot.z),
-            track.right(d) * -side));
+        final ground = V3(spot.x, 0, spot.z);
+        if (roadDistance(ground, below: 7) >= TurboTrack.halfWidth + 3.0) {
+          _props.add(_Prop(env == TurboEnvironment.busyCity ? _PropKind.trafficLight : _PropKind.lamp, ground,
+              track.right(d) * -side));
+        }
       }
     }
-    // Pillars under raised road.
+    // Pillars under raised road, never standing in a lower stretch of road.
     for (var d = 0.0; d < track.length; d += 14) {
       final c = track.centre(d);
       if (c.y > 1.5) {
         for (final side in const [-1.0, 1.0]) {
           final p = track.position(d, side * (TurboTrack.halfWidth - 1));
-          _props.add(_Prop(_PropKind.pillar, V3(p.x, 0, p.z), track.forward(d), height: c.y));
+          final ground = V3(p.x, 0, p.z);
+          if (roadDistance(ground, below: c.y - 3) < TurboTrack.halfWidth + 1.5) continue;
+          _props.add(_Prop(_PropKind.pillar, ground, track.forward(d), height: c.y));
         }
       }
     }
   }
+
+  /// Each piece of scenery's ground footprint (centre, radius) and height, for tests. Bridge
+  /// pillars are listed apart: they stand under raised road on purpose.
+  List<(V3, double, double)> get sceneryFootprints =>
+      [for (final p in _props) if (p.kind != _PropKind.pillar) (p.position, p.reach, p.top)];
+  List<(V3, double)> get pillarFootprints =>
+      [for (final p in _props) if (p.kind == _PropKind.pillar) (p.position, p.height)];
 
   _Prop? _prop(double roll, SeededRandom g, V3 spot, V3 facing) {
     _Prop house() => _Prop(_PropKind.house, spot, facing,
@@ -223,6 +283,98 @@ class TurboRaceScene extends GameScene {
 
   void hop() => _hop = 0.4;
 
+  /// A knock against another car: the view shakes a little and sparks fly from ChihChi's car.
+  void bump() {
+    if (!reduceMotion) _shake = 0.35;
+    final car = simulation.player;
+    _sparks(track.position(car.progress + 1.5, car.lateral), lowDetail ? 10 : 22);
+  }
+
+  void _sparks(V3 at, int count) {
+    for (var i = 0; i < count; i++) {
+      final a = _random.nextDouble() * 2 * math.pi;
+      final speed = 3 + _random.nextDouble() * 6;
+      _bits.add(_Bit(at + const V3(0, 0.5, 0), V3(math.cos(a) * speed, 2 + _random.nextDouble() * 4, math.sin(a) * speed),
+          0.35 + _random.nextDouble() * 0.3));
+    }
+  }
+
+  /// Every frame: smoke from the back tyres in a hard lane change, sparks scraping the wall.
+  void _updateEffects(double dt) {
+    _shake = math.max(0, _shake - dt);
+    for (final b in _bits) {
+      b.age += dt;
+      if (b.smoke) {
+        b.position = b.position + b.velocity * dt;
+      } else {
+        b.velocity = b.velocity + V3(0, -14 * dt, 0);
+        b.position = b.position + b.velocity * dt;
+      }
+    }
+    _bits.removeWhere((b) => b.age >= b.life);
+    if (introMode) return;
+    final car = simulation.player;
+    final f = track.forward(car.progress), r = track.right(car.progress);
+    final base = track.position(car.progress, car.lateral);
+    _smokeTimer -= dt;
+    if (car.lateralVelocity.abs() > 7 && car.speed > 6 && _smokeTimer <= 0) {
+      _smokeTimer = lowDetail ? 0.12 : 0.05;
+      for (final x in const [-1.0, 1.0]) {
+        _bits.add(_Bit(base + r * x + f * -1.6 + const V3(0, 0.3, 0),
+            V3((_random.nextDouble() - 0.5), 0.8 + _random.nextDouble() * 0.6, (_random.nextDouble() - 0.5)) - f * 1.5,
+            0.7,
+            smoke: true));
+      }
+    }
+    _sparkTimer -= dt;
+    if (simulation.playerOnWall && car.speed > 4 && _sparkTimer <= 0) {
+      _sparkTimer = lowDetail ? 0.1 : 0.04;
+      final side = car.lateral > 0 ? 1.0 : -1.0;
+      _sparks(base + r * (side * 1.2) + f * (_random.nextDouble() * 2 - 1), lowDetail ? 2 : 4);
+    }
+  }
+
+  void _drawEffects(Canvas canvas) {
+    for (final b in _bits) {
+      final c = _cam(b.position);
+      if (c.z < _near) continue;
+      final s = _proj(c);
+      final k = _focal / c.z;
+      final left = 1 - b.age / b.life;
+      if (b.smoke) {
+        final radius = (0.4 + b.age * 1.6) * k;
+        canvas.drawCircle(s, radius, Draw.fill(Color.fromRGBO(235, 235, 240, 0.45 * left)));
+      } else {
+        final tail = _cam(b.position - b.velocity * 0.035);
+        if (tail.z < _near) continue;
+        canvas.drawLine(
+            s,
+            _proj(tail),
+            Paint()
+              ..color = Color.lerp(const Color(0xFFFFF6B0), const Color(0xFFFF7A00), 1 - left)!
+              ..strokeWidth = math.max(1.5, 0.06 * k)
+              ..strokeCap = StrokeCap.round);
+      }
+    }
+    // Speed lines round the edges while boosting.
+    if (!reduceMotion && simulation.player.boostTime > 0 && !introMode) {
+      final centre = size.center(Offset.zero);
+      final reach = size.longestSide * 0.62;
+      final line = Paint()
+        ..strokeWidth = 2.5
+        ..strokeCap = StrokeCap.round;
+      final count = lowDetail ? 10 : 18;
+      for (var i = 0; i < count; i++) {
+        final a = i * 2 * math.pi / count + (i * 0.37) % 0.3;
+        final phase = (time * 2.6 + i * 0.29) % 1;
+        final from = 0.55 + phase * 0.35;
+        final dir = Offset(math.cos(a), math.sin(a) * 0.7);
+        line.color = Color.fromRGBO(255, 255, 255, 0.5 * (1 - phase));
+        canvas.drawLine(centre + dir * (reach * from), centre + dir * (reach * (from + 0.12)), line);
+      }
+    }
+  }
+
   /// Confetti over ChihChi's car.
   void celebrate() {
     hop();
@@ -267,6 +419,7 @@ class TurboRaceScene extends GameScene {
       c.position += c.velocity * dt;
       if (c.age > 2.2) _confetti.remove(c);
     }
+    _updateEffects(dt);
     if (introMode) {
       _introCamera(introProgress);
     } else {
@@ -288,12 +441,13 @@ class TurboRaceScene extends GameScene {
     final position = track.position(car.progress, car.lateral);
     final forward = track.forward(car.progress);
     final speedShare = math.min(1.4, car.speed / math.max(simulation.topSpeed, 1));
-    final behind = track.position(car.progress - (7 + speedShare * 2.2), car.lateral * 0.75);
-    final target = behind + V3(0, 3.1 + speedShare * 0.4, 0);
+    // Up above and behind the driver, looking down the road past the car.
+    final behind = track.position(car.progress - (8.5 + speedShare * 2.2), car.lateral * 0.75);
+    final target = behind + V3(0, 4.4 + speedShare * 0.5, 0);
     final blend = dt > 0 ? 1 - math.exp(-dt * 7) : 1.0;
     final next = _hasCamera ? _camPos + (target - _camPos) * blend : target;
     _hasCamera = true;
-    _setCamera(next, position + forward * 9 + const V3(0, 1, 0));
+    _setCamera(next, position + forward * 14 + const V3(0, 0.6, 0));
     // A wider view while boosting feels faster (not with Reduce Motion).
     final wanted = !reduceMotion && car.boostTime > 0 ? 12.0 : 0.0;
     _fovExtra += (wanted - _fovExtra) * math.min(1, dt * 4);
@@ -502,6 +656,12 @@ class TurboRaceScene extends GameScene {
   @override
   void render(Canvas canvas) {
     if (size.isEmpty) return;
+    final shaking = _shake > 0;
+    if (shaking) {
+      final amount = _shake / 0.35 * 7;
+      canvas.save();
+      canvas.translate(math.sin(time * 90) * amount, math.cos(time * 77) * amount * 0.6);
+    }
     _drawSky(canvas);
     _drawRoad(canvas);
     _drawPads(canvas);
@@ -542,6 +702,8 @@ class TurboRaceScene extends GameScene {
       item.$2();
     }
     _flush(canvas);
+    _drawEffects(canvas);
+    if (shaking) canvas.restore();
     for (final c in _confetti) {
       canvas.drawRect(Rect.fromCenter(center: c.position, width: 8, height: 5),
           Draw.fill(c.color.withValues(alpha: (1 - c.age / 2.2).clamp(0, 1))));
@@ -620,20 +782,29 @@ class TurboRaceScene extends GameScene {
     }
     segments.sort((a, b) => b.$1.compareTo(a.$1));
     const hw = TurboTrack.halfWidth;
-    final asphalt = rgb(0.36, 0.37, 0.4);
+    final asphalt = rgb(0.27, 0.28, 0.33);
     for (final (_, d) in segments) {
       final d1 = d + step + 0.05;
       V3 p(double dist, double lat, [double h = 0]) => _roadPoint(dist, lat, h);
       final i = (d / step).round();
       // Verge, kerbs, road, lane dashes, barriers.
       if (!lowDetail) {
-        _poly(canvas, [p(d, -hw - 3), p(d, -hw - 1.2), p(d1, -hw - 1.2), p(d1, -hw - 3)], Draw.adjusted(_ground, 0.92));
-        _poly(canvas, [p(d, hw + 1.2), p(d, hw + 3), p(d1, hw + 3), p(d1, hw + 1.2)], Draw.adjusted(_ground, 0.92));
+        // Mown stripes on the verge.
+        final verge = Draw.adjusted(_ground, (i ~/ 2).isEven ? 0.9 : 1.02);
+        _poly(canvas, [p(d, -hw - 3), p(d, -hw - 1.2), p(d1, -hw - 1.2), p(d1, -hw - 3)], verge);
+        _poly(canvas, [p(d, hw + 1.2), p(d, hw + 3), p(d1, hw + 3), p(d1, hw + 1.2)], verge);
       }
       final kerb = i.isEven ? rgb(0.92, 0.2, 0.2) : rgb(0.97, 0.97, 0.97);
       _poly(canvas, [p(d, -hw - 1.2), p(d, -hw), p(d1, -hw), p(d1, -hw - 1.2)], kerb);
       _poly(canvas, [p(d, hw), p(d, hw + 1.2), p(d1, hw + 1.2), p(d1, hw)], kerb);
-      _poly(canvas, [p(d, -hw), p(d, hw), p(d1, hw), p(d1, -hw)], i % 4 < 2 ? asphalt : Draw.adjusted(asphalt, 1.04));
+      _poly(canvas, [p(d, -hw), p(d, hw), p(d1, hw), p(d1, -hw)], i % 4 < 2 ? asphalt : Draw.adjusted(asphalt, 1.06));
+      if (!lowDetail) {
+        // Solid white edge lines.
+        for (final edge in const [-hw + 0.25, hw - 0.55]) {
+          _poly(canvas, [p(d, edge, 0.005), p(d, edge + 0.3, 0.005), p(d1, edge + 0.3, 0.005), p(d1, edge, 0.005)],
+              const Color(0xFFF2F2F5));
+        }
+      }
       if (i % 3 == 0) {
         for (final lane in const [-2.3, 2.3]) {
           _poly(canvas, [p(d, lane - 0.12), p(d, lane + 0.12), p(d + step * 0.6, lane + 0.12), p(d + step * 0.6, lane - 0.12)],
@@ -652,13 +823,19 @@ class TurboRaceScene extends GameScene {
           }
         }
       }
-      final barrier = i.isEven ? rgb(0.95, 0.95, 0.97) : rgb(0.25, 0.45, 0.85);
+      // Colourful barrier panels with a white top rail.
+      final barrier = _barrierColours[i % _barrierColours.length];
       for (final side in const [-1.0, 1.0]) {
         final lat = side * (hw + 2.6);
         _poly(canvas, [p(d, lat), p(d1, lat), p(d1, lat, 0.9), p(d, lat, 0.9)], barrier);
+        if (!lowDetail) _poly(canvas, [p(d, lat, 0.9), p(d1, lat, 0.9), p(d1, lat, 1.1), p(d, lat, 1.1)], const Color(0xFFF7F7FA));
       }
     }
   }
+
+  static final _barrierColours = [
+    rgb(1, 0.25, 0.25), rgb(1, 0.8, 0.1), rgb(0.15, 0.5, 1), rgb(0.2, 0.8, 0.4), rgb(0.6, 0.35, 0.95), rgb(1, 0.55, 0.1), //
+  ];
 
   void _drawPads(Canvas canvas) {
     for (final pad in simulation.boostPads) {
@@ -914,76 +1091,237 @@ class TurboRaceScene extends GameScene {
 
   // Cars
 
+  /// A box given its eight corners (bottom four, then the top four above them, each going round
+  /// the same way): for tapered shapes like a car's nose. Faces turned away are skipped.
+  void _hull(Canvas canvas, List<V3> c, Color color, {Color? top, double opacity = 1}) {
+    final centre = (c[0] + c[2] + c[4] + c[6]) * 0.25;
+    final faces = [
+      [c[4], c[5], c[6], c[7]],
+      [c[0], c[1], c[5], c[4]],
+      [c[1], c[2], c[6], c[5]],
+      [c[2], c[3], c[7], c[6]],
+      [c[3], c[0], c[4], c[7]],
+    ];
+    for (var i = 0; i < faces.length; i++) {
+      final pts = faces[i];
+      final mid = (pts[0] + pts[2]) * 0.5;
+      var normal = (pts[1] - pts[0]).cross(pts[3] - pts[0]).normalized;
+      if (normal.dot(mid - centre) < 0) normal = normal * -1;
+      if (normal.dot(_camPos - mid) <= 0) continue;
+      _poly(canvas, pts, _shade(i == 0 ? (top ?? color) : color, normal), opacity: opacity);
+    }
+  }
+
+  /// A low, wide race car with wings, in the racer's two colours; the driver's helmet looks down
+  /// the road. Parts are drawn far to near, so it looks right from any side.
   void _drawCar(Canvas canvas, int index, TurboCar car) {
     final d = car.progress;
     final racer = TurboRacer.forCar(index);
     var base = track.position(d, car.lateral);
     if (index == 0 && _hop > 0) base = base + _up * (0.8 * math.sin((1 - _hop / 0.4) * math.pi));
-    // Turn slightly into a slide when changing lanes.
-    final drift = math.atan(car.lateralVelocity / math.max(car.speed, 4));
+    // Points down the road; only a small lean into a lane change, never sideways.
+    final drift = math.atan(car.lateralVelocity / math.max(car.speed, 4)).clamp(-0.2, 0.2);
     final tf = track.forward(d), tr = track.right(d);
     final f = (tf * math.cos(drift) + tr * math.sin(drift)).normalized;
     final r = V3(-f.z, 0, f.x);
     // A rival right behind ChihChi sits between the camera and the player's car: fade it.
     final gap = simulation.player.progress - car.progress;
     final opacity = index > 0 && gap > 0 && gap < 10 ? 0.3 : 1.0;
-    final paint = racer.paint;
-    final trim = rgb(0.15, 0.15, 0.18);
-    // Cars face -f in the iOS model (bonnet ahead); here +f is forward.
-    V3 at(double x, double z) => base + r * x + f * z;
-    // Wheels, body, bonnet, rear deck, cabin, spoiler.
-    for (final x in const [-0.95, 0.95]) {
-      for (final z in const [-1.35, 1.35]) {
-        _box(canvas, at(x, z), f, 0.4, 0.7, 0.7, trim, opacity: opacity);
+    final paint = racer.paint, accent = racer.accent;
+    const tyre = Color(0xFF1C1C22), carbon = Color(0xFF2A2C34), white = Color(0xFFF7F7FA);
+    V3 at(double x, double y, double z) => base + r * x + _up * y + f * z;
+    final distance = _cam(base).z;
+    final simple = distance > (lowDetail ? 22 : 45);
+    // Front wheels turn with the steering.
+    final turn = (index == 0 ? steer : (car.lateralVelocity / 11).clamp(-1.0, 1.0)) * 0.35;
+    final wheelF = (f * math.cos(turn) + r * math.sin(turn)).normalized;
+
+    final parts = <(V3, void Function())>[];
+    void part(V3 centre, void Function() draw) => parts.add((centre, draw));
+
+    for (final x in const [-1.0, 1.0]) {
+      for (final z in const [-1.5, 1.5]) {
+        final rear = z < 0;
+        final w = at(x * (rear ? 1.02 : 0.98), 0, z);
+        part(w, () {
+          _box(canvas, w, rear ? f : wheelF, rear ? 0.62 : 0.52, rear ? 0.78 : 0.7, rear ? 0.8 : 0.72, tyre, opacity: opacity);
+          if (!simple) {
+            // Silver rim on the outer side.
+            _box(canvas, w + r * (x * (rear ? 0.32 : 0.27)), rear ? f : wheelF, 0.04, 0.36, 0.36, rgb(0.84, 0.86, 0.9),
+                lift: rear ? 0.21 : 0.17, opacity: opacity);
+          }
+        });
       }
     }
-    _box(canvas, at(0, 0), f, 2.0, 0.5, 4.3, paint, lift: 0.37, opacity: opacity);
-    _box(canvas, at(0, 1.2), f, 1.7, 0.34, 1.5, paint, lift: 0.81, opacity: opacity);
-    _box(canvas, at(0, -1.45), f, 1.8, 0.4, 1.2, paint, lift: 0.8, opacity: opacity);
-    _box(canvas, at(0, 0.1), f, 1.6, 0.6, 1.6, rgb(0.55, 0.8, 0.95), top: Draw.adjusted(paint, 0.9), lift: 0.87, opacity: opacity);
-    _box(canvas, at(0, -1.95), f, 2.1, 0.08, 0.5, paint, lift: 1.5, opacity: opacity);
-    for (final x in const [-0.7, 0.7]) {
-      _box(canvas, at(x, -1.95), f, 0.08, 0.35, 0.2, trim, lift: 1.15, opacity: opacity);
+    // Body tub: wide at the cockpit, narrowing to a long nose.
+    final body = [
+      at(-0.78, 0.2, -1.75), at(0.78, 0.2, -1.75), at(0.72, 0.2, 0.95), at(-0.72, 0.2, 0.95),
+      at(-0.6, 0.74, -1.75), at(0.6, 0.74, -1.75), at(0.56, 0.74, 0.95), at(-0.56, 0.74, 0.95),
+    ];
+    part(at(0, 0.5, -0.4), () {
+      _box(canvas, at(0, 0, 0), f, 1.7, 0.1, 4.4, carbon, lift: 0.1, opacity: opacity);
+      _hull(canvas, body, paint, opacity: opacity);
+      // The open cockpit, and a white stripe down the middle.
+      _poly(canvas, [at(-0.38, 0.75, -0.45), at(0.38, 0.75, -0.45), at(0.34, 0.75, 0.6), at(-0.34, 0.75, 0.6)], carbon, opacity: opacity);
+      if (!simple) {
+        _poly(canvas, [at(-0.14, 0.75, 0.6), at(0.14, 0.75, 0.6), at(0.14, 0.75, 0.95), at(-0.14, 0.75, 0.95)], white, opacity: opacity);
+      }
+    });
+    part(at(0, 0.4, 1.7), () {
+      _hull(canvas, [
+        at(-0.72, 0.2, 0.95), at(0.72, 0.2, 0.95), at(0.26, 0.22, 2.4), at(-0.26, 0.22, 2.4),
+        at(-0.56, 0.74, 0.95), at(0.56, 0.74, 0.95), at(0.2, 0.46, 2.4), at(-0.2, 0.46, 2.4),
+      ], paint, opacity: opacity);
+      if (!simple) {
+        _poly(canvas, [at(-0.14, 0.76, 0.95), at(0.14, 0.76, 0.95), at(0.08, 0.48, 2.38), at(-0.08, 0.48, 2.38)], white, opacity: opacity);
+      }
+    });
+    // Sidepods in the second colour.
+    for (final x in const [-1.0, 1.0]) {
+      final c = at(x * 0.98, 0.4, -0.5);
+      part(c, () {
+        _hull(canvas, [
+          at(x * 0.74, 0.2, -1.45), at(x * 1.22, 0.2, -1.45), at(x * 1.22, 0.2, 0.55), at(x * 0.74, 0.2, 0.55),
+          at(x * 0.72, 0.64, -1.45), at(x * 1.14, 0.5, -1.45), at(x * 1.14, 0.6, 0.45), at(x * 0.72, 0.7, 0.55),
+        ], accent, opacity: opacity);
+      });
     }
-    // Boost flames out of the back.
+    // Engine cover behind the driver.
+    part(at(0, 0.8, -1.2), () {
+      _hull(canvas, [
+        at(-0.4, 0.74, -2.0), at(0.4, 0.74, -2.0), at(0.4, 0.74, -0.5), at(-0.4, 0.74, -0.5),
+        at(-0.24, 0.86, -2.0), at(0.24, 0.86, -2.0), at(0.3, 1.12, -0.5), at(-0.3, 1.12, -0.5),
+      ], paint, top: Draw.adjusted(paint, 1.05), opacity: opacity);
+      if (!simple) {
+        _poly(canvas, [at(-0.09, 1.13, -0.5), at(0.09, 1.13, -0.5), at(0.07, 0.87, -2.0), at(-0.07, 0.87, -2.0)], white, opacity: opacity);
+      }
+    });
+    // Front wing.
+    part(at(0, 0.15, 2.45), () {
+      _box(canvas, at(0, 0, 2.45), f, 2.4, 0.08, 0.55, accent, lift: 0.12, opacity: opacity);
+      if (!simple) {
+        for (final x in const [-1.18, 1.18]) {
+          _box(canvas, at(x, 0, 2.45), f, 0.06, 0.3, 0.62, paint, lift: 0.1, opacity: opacity);
+        }
+      }
+    });
+    // Rear wing on a pylon, with end plates and a tail light.
+    part(at(0, 1.1, -2.1), () {
+      if (!simple) _box(canvas, at(0, 0, -2.0), f, 0.14, 0.45, 0.24, carbon, lift: 0.72, opacity: opacity);
+      _box(canvas, at(0, 0, -2.1), f, 2.2, 0.14, 0.58, accent, top: Draw.adjusted(accent, 1.08), lift: 1.16, opacity: opacity);
+      if (!simple) {
+        for (final x in const [-1.1, 1.1]) {
+          _box(canvas, at(x, 0, -2.1), f, 0.07, 0.62, 0.7, paint, lift: 0.66, opacity: opacity);
+        }
+      }
+      _box(canvas, at(0, 0, -2.08), f, 0.42, 0.16, 0.1, rgb(1, 0.12, 0.12), lift: 0.5, opacity: opacity);
+      if (!simple && !lowDetail) {
+        final light = _cam(at(0, 0.58, -2.15));
+        if (light.z > _near && f.dot(_camPos - base) < 0) {
+          _flush(canvas);
+          canvas.drawCircle(_proj(light), 0.35 * _focal / light.z, Draw.fill(Color.fromRGBO(255, 40, 40, 0.35 * opacity)));
+        }
+      }
+    });
+    // The driver's helmet, in the cockpit.
+    final head = at(0, 1.02, 0.05);
+    part(head, () => _drawHelmet(canvas, head, f, racer, index == 0 ? playerFace : null, opacity));
+
+    parts.sort((a, b) => _cam(b.$1).z.compareTo(_cam(a.$1).z));
+    // A soft shadow under the car first.
+    _poly(canvas, [at(-1.3, 0.03, -2.4), at(1.3, 0.03, -2.4), at(1.3, 0.03, 2.6), at(-1.3, 0.03, 2.6)], const Color(0x47000000),
+        opacity: opacity);
+    for (final p in parts) {
+      p.$2();
+    }
+
+    // Boost flames out of the back: blue core, yellow, orange.
     if (car.boostTime > 0) {
-      final flame = _cam(at(0, -2.4) + _up * 0.6);
+      final flame = _cam(at(0, 0.55, -2.55));
       if (flame.z > _near) {
         final s = _proj(flame);
-        final rr = 0.55 * _focal / flame.z * (0.8 + 0.3 * math.sin(time * 40));
+        final rr = 0.55 * _focal / flame.z * (0.85 + 0.3 * math.sin(time * 40));
         _flush(canvas);
-        canvas.drawCircle(s, rr * 1.5, Draw.fill(const Color(0x66FF9500)));
-        canvas.drawCircle(s, rr, Draw.fill(const Color(0xFFFFD60A)));
+        canvas.drawCircle(s, rr * 1.7, Draw.fill(const Color(0x55FF6A00)));
+        canvas.drawCircle(s, rr * 1.15, Draw.fill(const Color(0xDDFFC21A)));
+        canvas.drawCircle(s, rr * 0.6, Draw.fill(const Color(0xFFB8F0FF)));
       }
     }
-    // The driver, and rivals' name tags.
-    final head = _cam(at(0, 0.1) + _up * 1.95);
-    if (head.z > _near) {
-      final s = _proj(head);
-      final px = _focal / head.z;
-      final face = index == 0 ? playerFace : null;
-      if (face != null) {
-        final rect = Rect.fromCircle(center: s, radius: 0.55 * px);
-        _flush(canvas);
-        canvas.drawCircle(s, 0.6 * px, Draw.fill(const Color(0xFFFFFFFF)));
-        canvas.save();
-        canvas.clipPath(Path()..addOval(rect));
-        canvas.drawImageRect(face, Rect.fromLTWH(0, 0, face.width.toDouble(), face.height.toDouble()), rect,
-            Paint()..filterQuality = FilterQuality.medium);
-        canvas.restore();
-      } else {
-        _flush(canvas);
-        Draw.text(canvas, racer.face, s, 1.1 * px, opacity: opacity);
+    // Rivals' name tags.
+    final tagAt = _cam(at(0, 2.0, 0));
+    if (index > 0 && tagAt.z > _near && tagAt.z < (lowDetail ? 40 : 90)) {
+      final s = _proj(tagAt);
+      final px = _focal / tagAt.z;
+      final tag = '${racer.face} ${racer.name(language)}';
+      // Bigger as the car comes closer, but never a banner across the screen when it's alongside.
+      final fs = (0.5 * px).clamp(9.0, 24.0);
+      final m = Draw.measure(tag, fs);
+      final rect = Rect.fromCenter(center: s + Offset(0, -0.4 * px), width: m.width + fs, height: fs * 1.5);
+      _flush(canvas);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(fs)), Draw.fill(paint.withValues(alpha: 0.85 * opacity)));
+      Draw.text(canvas, tag, rect.center, fs, opacity: opacity);
+    }
+  }
+
+  /// A round helmet facing `forward`: from behind you see its back with a stripe; from the front
+  /// (the start sweep) the visor and the driver's face.
+  void _drawHelmet(Canvas canvas, V3 centre, V3 forward, TurboRacer racer, Image? face, double opacity) {
+    const radius = 0.38;
+    final c = _cam(centre);
+    if (c.z < _near + radius) return;
+    final s = _proj(c);
+    final px = radius * _focal / c.z;
+    if (px < 1) return;
+    final toCamera = (_camPos - centre).normalized;
+    final facing = forward.dot(toCamera);
+    final colour = _fog(racer.paint, c.z);
+    _flush(canvas);
+    canvas.drawCircle(s, px, Draw.fill(Draw.adjusted(colour, 0.8).withValues(alpha: opacity)));
+    canvas.drawCircle(s + Offset(-px * 0.2, -px * 0.25), px * 0.68, Draw.fill(Draw.adjusted(colour, 1.1).withValues(alpha: opacity)));
+    // Where the front of the helmet is on screen.
+    final front = _cam(centre + forward * radius);
+    final toFront = front.z > _near ? _proj(front) - s : Offset.zero;
+    if (facing > -0.15) {
+      // Visor: a dark band on the front side, narrower when seen from the side.
+      final visorAt = s + toFront * 0.55;
+      final w = px * (0.75 + 0.6 * facing.clamp(0.0, 1.0));
+      canvas.drawOval(Rect.fromCenter(center: visorAt, width: w * 1.5, height: px * 0.7),
+          Draw.fill(const Color(0xFF14202E).withValues(alpha: opacity)));
+      canvas.drawLine(visorAt + Offset(-w * 0.45, -px * 0.12), visorAt + Offset(w * 0.1, -px * 0.22),
+          Paint()
+            ..color = Color.fromRGBO(255, 255, 255, 0.55 * opacity)
+            ..strokeWidth = math.max(1, px * 0.08)
+            ..strokeCap = StrokeCap.round);
+      if (facing > 0.4) {
+        // Seen from the front: the driver's face behind the open visor.
+        final faceAt = s + toFront * 0.45;
+        final fr = px * 0.62 * facing;
+        if (face != null) {
+          final rect = Rect.fromCircle(center: faceAt, radius: fr);
+          canvas.save();
+          canvas.clipPath(Path()..addOval(rect));
+          canvas.drawImageRect(face, Rect.fromLTWH(0, 0, face.width.toDouble(), face.height.toDouble()), rect,
+              Paint()..filterQuality = FilterQuality.medium);
+          canvas.restore();
+        } else {
+          Draw.text(canvas, racer.face, faceAt, fr * 1.9, opacity: opacity);
+        }
       }
-      if (index > 0 && head.z < (lowDetail ? 40 : 90)) {
-        final tag = '${racer.face} ${racer.name(language)}';
-        // Bigger as the car comes closer, but never a banner across the screen when it's alongside.
-        final fs = (0.5 * px).clamp(9.0, 24.0);
-        final m = Draw.measure(tag, fs);
-        final rect = Rect.fromCenter(center: s + Offset(0, -0.95 * px), width: m.width + fs, height: fs * 1.5);
-        _flush(canvas);
-        canvas.drawRRect(RRect.fromRectAndRadius(rect, Radius.circular(fs)), Draw.fill(paint.withValues(alpha: 0.85 * opacity)));
-        Draw.text(canvas, tag, rect.center, fs, opacity: opacity);
+    } else {
+      // Seen from behind: a stripe over the top and down the back in the second colour.
+      final top = _cam(centre + _up * radius), back = _cam(centre - forward * radius);
+      final mid = _cam(centre + (_up - forward).normalized * radius);
+      if (top.z > _near && back.z > _near && mid.z > _near) {
+        final path = Path()
+          ..moveTo(_proj(top).dx, _proj(top).dy)
+          ..quadraticBezierTo(_proj(mid).dx, _proj(mid).dy, _proj(back).dx, _proj(back).dy);
+        canvas.drawPath(
+            path,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = px * 0.32
+              ..strokeCap = StrokeCap.round
+              ..color = _fog(racer.accent, c.z).withValues(alpha: opacity));
       }
     }
   }

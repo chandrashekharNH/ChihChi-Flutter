@@ -282,9 +282,13 @@ class TurboRaceSimulation {
     return events;
   }
 
+  /// ChihChi's car is pressed against the wall at the road's edge.
+  bool get playerOnWall => cars[0].lateral.abs() >= _wallLimit - 0.001;
+  static const _wallLimit = TurboTrack.halfWidth + 1.0;
+
   void _stepPlayer(double dt, double steer, bool throttle) {
     final car = cars[0];
-    const limit = TurboTrack.halfWidth + 1.0;
+    const limit = _wallLimit;
     final offRoad = car.lateral.abs() > TurboTrack.halfWidth - 0.6;
     var top = topSpeed * cornerFactor(car.progress);
     if (car.boostTime > 0) top *= 1.4;

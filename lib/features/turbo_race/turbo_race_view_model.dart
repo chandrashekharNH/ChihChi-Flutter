@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -6,6 +7,7 @@ import '../../domain/models/app_language.dart';
 import '../../domain/models/reward_type.dart';
 import '../../game/scenes/turbo_race_scene.dart';
 import '../../services/audio/audio_service.dart';
+import '../../services/audio/engine_sound.dart';
 import '../../services/audio/fun_sound_player.dart';
 import '../../services/audio/fun_sound_synth.dart';
 import '../../services/audio/kids_speech_service.dart';
@@ -87,6 +89,9 @@ class TurboRaceViewModel extends ChangeNotifier {
   final KidsSpeechService _speech;
   final TurboChallengeMaker _maker;
   final _sounds = FunSoundPlayer();
+  final _engine = EngineSound();
+  double _squealWait = 0;
+  double _scrapeWait = 0;
 
   // HUD state
   TurboPhase phase = TurboPhase.intro;
@@ -143,6 +148,7 @@ class TurboRaceViewModel extends ChangeNotifier {
     _finishTimer?.cancel();
     _speech.stop();
     _sounds.stop();
+    _engine.dispose();
     scene.isPaused = true;
   }
 
@@ -158,6 +164,7 @@ class TurboRaceViewModel extends ChangeNotifier {
   void pause() {
     if (phase != TurboPhase.racing && phase != TurboPhase.intro && phase != TurboPhase.countdown) return;
     simulation.pause();
+    _engine.silence();
     phase = TurboPhase.paused;
     scene.isPaused = true;
     _changed();
@@ -199,7 +206,7 @@ class TurboRaceViewModel extends ChangeNotifier {
   void fireBoost() {
     if (phase != TurboPhase.racing || !simulation.fireBoost()) return;
     boostMeter = 0;
-    _play(FunSound.whoosh);
+    _play(FunSound.vroom);
     _showFeedback(TurboFeedback(TurboFeedbackKind.boost, TurboRaceText.boostShout.resolve(language)), 1.2);
   }
 
@@ -213,6 +220,7 @@ class TurboRaceViewModel extends ChangeNotifier {
         if (_phaseTime >= _introSeconds) _beginCountdown();
       case TurboPhase.countdown:
         scene.introMode = false;
+        _engineSound();
         _setHint(!_throttle);
         if (_phaseTime >= 1) {
           _phaseTime = 0;
@@ -234,6 +242,8 @@ class TurboRaceViewModel extends ChangeNotifier {
         }
       case TurboPhase.racing:
         final events = simulation.step(dt, _steer, _throttle);
+        _engineSound();
+        _carSounds(dt);
         _idleTime = _throttle ? 0 : _idleTime + dt;
         _setHint(_idleTime > 1);
         events.forEach(_handle);
@@ -314,14 +324,15 @@ class TurboRaceViewModel extends ChangeNotifier {
         _play(FunSound.pop);
         _changed();
       case BoostPadHit():
-        _play(FunSound.whoosh);
+        _play(FunSound.vroom);
       case LapStarted(lap: final newLap):
         if (newLap == race.laps) {
           _showFeedback(TurboFeedback(TurboFeedbackKind.info, '🏁 ${TurboRaceText.finalLap.resolve(language)}'), 1.6);
           _speech.speakLine(TurboRaceText.finalLap.resolve(language), language);
         }
       case Bump():
-        _play(FunSound.boing);
+        scene.bump();
+        _play(FunSound.crunch);
         _showFeedback(TurboFeedback(TurboFeedbackKind.info, '💥 ${TurboRaceText.oops.resolve(language)}'), 0.9);
       case RivalOops(:final car):
         final racer = TurboRacer.forCar(car);
@@ -360,6 +371,7 @@ class TurboRaceViewModel extends ChangeNotifier {
   }
 
   void _finish(int place) {
+    _engine.silence();
     _refreshHUD();
     banner = null;
     final bonusMet = switch (race.bonus) {
@@ -422,6 +434,27 @@ class TurboRaceViewModel extends ChangeNotifier {
       _changed();
     });
     _changed();
+  }
+
+  /// The engine hum follows the car's speed; quiet when sound is off.
+  void _engineSound() {
+    if (!_audio.soundEnabled) return _engine.silence();
+    _engine.update(simulation.player.speed / math.max(simulation.topSpeed, 1));
+  }
+
+  /// Tyres squeal in a hard lane change; the car scrapes along the wall.
+  void _carSounds(double dt) {
+    _squealWait = math.max(0, _squealWait - dt);
+    _scrapeWait = math.max(0, _scrapeWait - dt);
+    final car = simulation.player;
+    if (_squealWait == 0 && car.lateralVelocity.abs() > 9 && car.speed > 8) {
+      _squealWait = 2.5;
+      _play(FunSound.screech);
+    }
+    if (_scrapeWait == 0 && simulation.playerOnWall && car.speed > 4) {
+      _scrapeWait = 1.2;
+      _play(FunSound.crunch);
+    }
   }
 
   void _play(FunSound sound) {
