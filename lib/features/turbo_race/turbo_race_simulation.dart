@@ -78,8 +78,26 @@ class LapStarted extends TurboEvent {
   final int lap;
 }
 
+/// ChihChi's car touched another car.
 class Bump extends TurboEvent {
-  const Bump();
+  const Bump({this.strength = 0.5, this.side = 0});
+
+  /// 0.15 (a brush) … 1 (a hard knock), from how fast the cars came together.
+  final double strength;
+
+  /// Where the other car was: −1 on the left, 1 on the right, 0 ahead or behind.
+  final double side;
+}
+
+/// ChihChi's car hit the wall at the road's edge (not a gentle scrape along it).
+class WallHit extends TurboEvent {
+  const WallHit(this.strength, this.side);
+
+  /// 0.2 … 1, from how fast the car was moving sideways into the wall.
+  final double strength;
+
+  /// −1 the left wall, 1 the right wall.
+  final double side;
 }
 
 class RivalOops extends TurboEvent {
@@ -175,6 +193,11 @@ class TurboRaceSimulation {
   double _lapStartTime = 0;
   int _currentLap = 1;
   double _bumpCooldown = 0;
+  double _wallCooldown = 0;
+
+  /// The steering actually applied: follows the input over a few frames, so a remote's
+  /// on/off key turns the car smoothly instead of snapping it.
+  double steerInput = 0;
   late List<bool> _rivalAhead;
   int _finishedRivals = 0;
 
@@ -194,6 +217,13 @@ class TurboRaceSimulation {
   static const maxCornerSlowdown = 0.12;
   static const acceleration = 7.0, coastDeceleration = 5.0;
   static const slipstreamBonus = 1.06;
+
+  /// The cars' real size on the road, for contact (matches the drawn car).
+  static const carLength = 4.2, carWidth = 2.4;
+
+  /// Physics runs in steps no longer than this, whatever the frame rate, so motion and contact
+  /// behave the same on a slow TV as on a fast phone.
+  static const maxStep = 1 / 60;
 
   void start() => isRunning = true;
   void pause() => isRunning = false;
@@ -234,14 +264,15 @@ class TurboRaceSimulation {
     return order;
   }
 
-  /// The car just ahead in the same lane, within `range` metres, if any.
-  int? carAhead(int index, double range) {
+  /// The car just ahead in the same lane, within `range` metres, if any. `width` is how far
+  /// sideways still counts as the same lane.
+  int? carAhead(int index, double range, {double width = 2.2}) {
     final car = cars[index];
     int? best;
     for (var o = 0; o < cars.length; o++) {
       if (o == index) continue;
       final gap = cars[o].progress - car.progress;
-      if (gap > 0 && gap < range && (cars[o].lateral - car.lateral).abs() < 2.2) {
+      if (gap > 0 && gap < range && (cars[o].lateral - car.lateral).abs() < width) {
         if (best == null || cars[o].progress < cars[best].progress) best = o;
       }
     }
@@ -265,28 +296,37 @@ class TurboRaceSimulation {
   List<TurboEvent> step(double dt, double steer, bool throttle) {
     if (!isRunning || dt <= 0) return const [];
     dt = math.min(dt, 1 / 20);
+    final events = <TurboEvent>[];
+    final count = math.max(1, (dt / maxStep - 1e-6).ceil());
+    for (var i = 0; i < count && isRunning; i++) {
+      _substep(dt / count, steer, throttle, events);
+    }
+    return events;
+  }
+
+  void _substep(double dt, double steer, bool throttle, List<TurboEvent> events) {
     elapsed += dt;
     _bumpCooldown = math.max(0, _bumpCooldown - dt);
-    final events = <TurboEvent>[];
+    _wallCooldown = math.max(0, _wallCooldown - dt);
     final previous = [for (final c in cars) track.wrap(c.progress)];
-    _stepPlayer(dt, steer, throttle);
+    final playerBefore = cars[0].progress;
+    _stepPlayer(dt, steer, throttle, events);
     for (var i = 1; i < cars.length; i++) {
       _stepRival(i, dt, events);
     }
     _resolveContacts(events);
     _checkGates(events);
-    _checkPickups(events);
+    _checkPickups(playerBefore, events);
     _checkBoostPads(previous, events);
     _checkOvertakes(events);
     _checkLapsAndFinish(events);
-    return events;
   }
 
   /// ChihChi's car is pressed against the wall at the road's edge.
   bool get playerOnWall => cars[0].lateral.abs() >= _wallLimit - 0.001;
   static const _wallLimit = TurboTrack.halfWidth + 1.0;
 
-  void _stepPlayer(double dt, double steer, bool throttle) {
+  void _stepPlayer(double dt, double steer, bool throttle, List<TurboEvent> events) {
     final car = cars[0];
     const limit = _wallLimit;
     final offRoad = car.lateral.abs() > TurboTrack.halfWidth - 0.6;
@@ -304,8 +344,10 @@ class TurboRaceSimulation {
       car.speed = math.max(0, math.min(car.speed, top) - coastDeceleration * dt);
     }
 
-    // Steering with a little momentum.
-    final desired = steer.clamp(-1.0, 1.0) * 11;
+    // Steering with a little momentum. A rolling car turns; a nearly stopped one barely moves sideways.
+    steerInput += (steer.clamp(-1.0, 1.0) - steerInput) * math.min(1, dt * 14);
+    final grip = (0.3 + car.speed / 15).clamp(0.3, 1.0);
+    final desired = steerInput * 11 * grip;
     car.lateralVelocity += (desired - car.lateralVelocity) * math.min(1, dt * 9);
     car.lateral += car.lateralVelocity * dt;
 
@@ -319,8 +361,10 @@ class TurboRaceSimulation {
     }
 
     // Holding without steering hard right behind a car: ease into the open lane beside it.
-    if (throttle && steer.abs() < 0.5 && ahead != null && cars[ahead].progress - car.progress < 9) {
-      final blocker = cars[ahead].lateral;
+    // Any car whose body overlaps ours counts as in the way here, not just one dead centre.
+    final blocking = carAhead(0, 9, width: carWidth + 0.2);
+    if (throttle && steer.abs() < 0.5 && blocking != null) {
+      final blocker = cars[blocking].lateral;
       final open = TurboTrack.laneOffsets.where((lane) {
         if ((lane - blocker).abs() <= 2.5) return false;
         for (var o = 1; o < cars.length; o++) {
@@ -334,11 +378,20 @@ class TurboRaceSimulation {
       }
     }
 
-    // Soft walls at the road's edges.
+    // Walls at the road's edges: a real knock bounces the car back and costs some speed;
+    // leaning on the wall scrapes and slows it.
     if (car.lateral.abs() > limit) {
-      car.lateral = car.lateral > 0 ? limit : -limit;
-      car.lateralVelocity = 0;
-      car.speed *= 1 - 0.3 * dt;
+      final side = car.lateral > 0 ? 1.0 : -1.0;
+      final into = car.lateralVelocity * side;
+      car.lateral = side * limit;
+      if (into > 2.5 && _wallCooldown == 0 && car.speed > 3) {
+        final strength = (into / 11).clamp(0.2, 1.0);
+        car.speed *= 1 - 0.12 * strength;
+        _wallCooldown = 0.4;
+        events.add(WallHit(strength, side));
+      }
+      car.lateralVelocity = into > 0 ? -into * 0.35 * side : car.lateralVelocity;
+      car.speed *= 1 - 0.6 * dt;
     }
     car.progress += car.speed * dt;
     car.boostTime = math.max(0, car.boostTime - dt);
@@ -364,8 +417,11 @@ class TurboRaceSimulation {
       car.targetLane = blocked ? (car.targetLane == 1 ? (_random.nextDouble() < 0.5 ? 0 : 2) : 1) : _random.nextInt(3);
       car.laneTimer = 2 + _random.nextDouble() * 3;
     }
+    // Change lanes like a driver: ease into the turn and out of it, never a sideways slide.
     final targetLateral = TurboTrack.laneOffsets[car.targetLane];
-    car.lateral += (targetLateral - car.lateral) * math.min(1, dt * 1.2);
+    final wanted = ((targetLateral - car.lateral) * 1.6).clamp(-6.0, 6.0);
+    car.lateralVelocity += (wanted - car.lateralVelocity) * math.min(1, dt * 4);
+    car.lateral = (car.lateral + car.lateralVelocity * dt).clamp(-_wallLimit, _wallLimit);
 
     // A small, even-handed pull towards the player keeps the pack in sight.
     final gap = car.progress - player.progress;
@@ -402,24 +458,67 @@ class TurboRaceSimulation {
     }
   }
 
-  /// Cars that touch are pushed gently apart; the one behind can't drive through the one ahead.
+  /// Cars never overlap. When ChihChi's car touches another they bounce like real (equal-weight)
+  /// cars: side by side they push apart, nose to tail the one behind loses speed and shoves the
+  /// one ahead. Rivals touching each other just separate and the one behind gives way, as careful
+  /// drivers do (this keeps the pack's pace as tuned).
   void _resolveContacts(List<TurboEvent> events) {
     for (var a = 0; a < cars.length; a++) {
       for (var b = a + 1; b < cars.length; b++) {
-        final dp = cars[b].progress - cars[a].progress;
-        final dl = cars[b].lateral - cars[a].lateral;
-        if (dp.abs() >= 3.6 || dl.abs() >= 2.0) continue;
-        final push = (2.0 - dl.abs()) / 2;
-        final side = dl >= 0 ? 1.0 : -1.0;
-        cars[b].lateral += side * push;
-        cars[a].lateral -= side * push;
-        final behind = dp >= 0 ? a : b;
-        final ahead = dp >= 0 ? b : a;
-        cars[behind].speed = math.min(cars[behind].speed, math.max(0, cars[ahead].speed - 0.5));
+        final ca = cars[a], cb = cars[b];
+        final dp = cb.progress - ca.progress;
+        final dl = cb.lateral - ca.lateral;
+        final overlapAlong = carLength - dp.abs();
+        final overlapAcross = carWidth - dl.abs();
+        if (overlapAlong <= 0 || overlapAcross <= 0) continue;
+        if (a != 0) {
+          final side = dl >= 0 ? 1.0 : -1.0;
+          ca.lateral -= side * overlapAcross / 2;
+          cb.lateral += side * overlapAcross / 2;
+          final behind = dp >= 0 ? ca : cb, ahead = dp >= 0 ? cb : ca;
+          behind.speed = math.min(behind.speed, math.max(0, ahead.speed - 0.5));
+          continue;
+        }
+        double strength;
+        double side;
+        if (overlapAcross < overlapAlong * 0.6) {
+          // Side by side: separate sideways and bounce.
+          side = dl >= 0 ? 1.0 : -1.0;
+          ca.lateral -= side * overlapAcross / 2;
+          cb.lateral += side * overlapAcross / 2;
+          final closing = math.max(0.0, (ca.lateralVelocity - cb.lateralVelocity) * side);
+          final kick = 2.5 + closing * 0.6;
+          ca.lateralVelocity -= side * kick;
+          cb.lateralVelocity += side * kick;
+          strength = (closing / 9).clamp(0.15, 1.0);
+          ca.speed *= 1 - 0.02 * strength;
+          cb.speed *= 1 - 0.02 * strength;
+        } else {
+          // Nose to tail: the one behind backs off and shoves the one ahead (bounce, some loss).
+          final behind = dp >= 0 ? ca : cb, ahead = dp >= 0 ? cb : ca;
+          behind.progress -= overlapAlong * 0.6;
+          ahead.progress += overlapAlong * 0.4;
+          final closing = math.max(0.0, behind.speed - ahead.speed);
+          if (closing > 0) {
+            const restitution = 0.5;
+            final mean = (behind.speed + ahead.speed) / 2;
+            behind.speed = mean - restitution * closing / 2;
+            ahead.speed = mean + restitution * closing / 2;
+          }
+          // Glance off sideways, so the cars slide past each other rather than stick nose to tail.
+          final nudge = dl.abs() < 0.2 ? (b.isEven ? 1.0 : -1.0) : (dl > 0 ? 1.0 : -1.0);
+          final slide = math.min(overlapAcross, 0.25) / 2;
+          ca.lateral -= nudge * slide;
+          cb.lateral += nudge * slide;
+          ca.lateralVelocity -= nudge * 1.2;
+          cb.lateralVelocity += nudge * 1.2;
+          strength = (closing / 8).clamp(0.15, 1.0);
+          side = 0;
+        }
         // Cars jostle leaving the grid; only react to bumps once the race is under way.
         if (a == 0 && _bumpCooldown == 0 && elapsed > 4) {
-          _bumpCooldown = 1.5;
-          events.add(const Bump());
+          _bumpCooldown = 0.35;
+          events.add(Bump(strength: strength, side: side));
         }
       }
     }
@@ -447,11 +546,13 @@ class TurboRaceSimulation {
     }
   }
 
-  void _checkPickups(List<TurboEvent> events) {
+  /// Checked along the whole stretch driven this step, so a fast car never skips a star.
+  void _checkPickups(double before, List<TurboEvent> events) {
     final car = cars[0];
     for (var i = 0; i < pickups.length; i++) {
       final p = pickups[i];
-      if (!p.isCollected && (p.progress - car.progress).abs() < 2.5 && (p.lateral - car.lateral).abs() < 2.4) {
+      final reached = p.progress >= before - 2.5 && p.progress <= car.progress + 2.5;
+      if (!p.isCollected && reached && (p.lateral - car.lateral).abs() < 2.4) {
         p.isCollected = true;
         events.add(StarCollected(i));
       }

@@ -283,11 +283,13 @@ class TurboRaceScene extends GameScene {
 
   void hop() => _hop = 0.4;
 
-  /// A knock against another car: the view shakes a little and sparks fly from ChihChi's car.
-  void bump() {
-    if (!reduceMotion) _shake = 0.35;
+  /// A knock against another car or the wall: the harder the knock, the more the view shakes and
+  /// the more sparks fly, from the side that was hit (`side` −1 left, 1 right, 0 the nose).
+  void bump([double strength = 0.6, double side = 0]) {
+    if (!reduceMotion) _shake = math.max(_shake, 0.1 + 0.25 * strength);
     final car = simulation.player;
-    _sparks(track.position(car.progress + 1.5, car.lateral), lowDetail ? 10 : 22);
+    final at = side == 0 ? track.position(car.progress + 2.0, car.lateral) : track.position(car.progress + 0.4, car.lateral + side * 1.2);
+    _sparks(at, ((lowDetail ? 8 : 18) * (0.4 + strength)).round());
   }
 
   void _sparks(V3 at, int count) {
@@ -1150,7 +1152,7 @@ class TurboRaceScene extends GameScene {
     // Small trims (rims, stripes, wing end plates) only where there is power to spare.
     final trims = !simple && !lowDetail;
     // Front wheels turn with the steering.
-    final turn = (index == 0 ? steer : (car.lateralVelocity / 11).clamp(-1.0, 1.0)) * 0.35;
+    final turn = (index == 0 ? simulation.steerInput : (car.lateralVelocity / 11).clamp(-1.0, 1.0)) * 0.35;
     final wheelF = (f * math.cos(turn) + r * math.sin(turn)).normalized;
 
     final parts = <(V3, void Function())>[];

@@ -333,10 +333,17 @@ class TurboRaceViewModel extends ChangeNotifier {
           _showFeedback(TurboFeedback(TurboFeedbackKind.info, '🏁 ${TurboRaceText.finalLap.resolve(language)}'), 1.6);
           _speech.speakLine(TurboRaceText.finalLap.resolve(language), language);
         }
-      case Bump():
-        scene.bump();
+      case Bump(:final strength, :final side):
+        scene.bump(strength, side);
+        // A brush only sparks; a real knock crunches and says "Oops!".
+        if (strength >= 0.3) {
+          _play(FunSound.crunch);
+          _showFeedback(TurboFeedback(TurboFeedbackKind.info, '💥 ${TurboRaceText.oops.resolve(language)}'), 0.9);
+        }
+      case WallHit(:final strength, :final side):
+        scene.bump(strength, side);
         _play(FunSound.crunch);
-        _showFeedback(TurboFeedback(TurboFeedbackKind.info, '💥 ${TurboRaceText.oops.resolve(language)}'), 0.9);
+        _scrapeWait = 1.2;
       case RivalOops(:final car):
         final racer = TurboRacer.forCar(car);
         if (feedback == null) {
