@@ -43,7 +43,8 @@ Future<void> main() async {
   final progress = ProgressService();
   await progress.load();
   final device = await DeviceProfile.load();
-  ParentPlatformText.configure(android: AppPlatform.isAndroid, web: AppPlatform.isWeb, amazon: device.isAmazon);
+  ParentPlatformText.configure(
+      android: AppPlatform.isAndroid, web: AppPlatform.isWeb, amazon: device.isAmazon, appleTv: device.isAppleTv);
   EmojiFont.configure(isAndroid: AppPlatform.isAndroid, androidSdk: await DeviceProfile.androidSdk());
   // A TV has no touchscreen: always show which button the remote is on.
   if (device.isTv) FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;

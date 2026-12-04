@@ -3,6 +3,7 @@ import 'dart:js_interop';
 const isWeb = true;
 const isAndroid = false;
 const isIOS = false;
+const isAppleTv = false;
 
 @JS('navigator.userAgent')
 external String get _userAgent;

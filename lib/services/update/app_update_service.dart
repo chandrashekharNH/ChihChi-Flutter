@@ -35,7 +35,8 @@ class AppUpdateService extends ChangeNotifier {
   DateTime? _lastCheck;
 
   Future<void> checkForUpdate([DateTime? now]) async {
-    if (kIsWeb || !Platform.isIOS) return;
+    // iPhone/iPad only. Apple TV keeps its apps up to date by itself ("tvos" also reports isIOS).
+    if (kIsWeb || !Platform.isIOS || Platform.operatingSystem == 'tvos') return;
     final time = now ?? DateTime.now();
     if (_isChecking) return;
     if (_lastCheck != null && time.difference(_lastCheck!) < minimumCheckInterval) return;

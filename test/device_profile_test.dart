@@ -29,4 +29,11 @@ void main() {
     expect(fireTv.supportsPurchase, isFalse);
     expect(fireTv.supportsCamera, isFalse);
   });
+
+  test('Apple TV is a TV with the free levels only', () {
+    const appleTv = DeviceProfile(isTv: true, isAppleTv: true);
+    expect(appleTv.supportsPurchase, isFalse);
+    expect(appleTv.supportsCamera, isFalse);
+    expect(appleTv.supportsMicrophone, isFalse);
+  });
 }
