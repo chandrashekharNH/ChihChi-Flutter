@@ -3,10 +3,10 @@
     "short_name": "ChihChi",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
+    "background_color": "#22993d",
+    "theme_color": "#22993d",
     "description": "ChihChi: learning games for kids.",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

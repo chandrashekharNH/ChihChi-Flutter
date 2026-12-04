@@ -65,7 +65,26 @@ scroll only, so the web TV app uses Android TV's key bindings); OK presses; Back
 screen, pauses a game (Catch Letter → Pause with Resume focused), closes Learn Blaster / a story
 like Android's Back; Back on Home calls `chihchiExitApp` (Tizen `exit()`, LG `webOS.platformBack()`,
 else `window.close()`). Back mapping lives in `web/index.html`. Media keys (Play/Pause) not mapped yet.
-Still needs the real TVs: actual key codes, and that LG's exit needs `webOSTV.js` in the package (step 4).
+LG's exit calls `PalmSystem.platformBack()` directly (what `webOSTV.js` wraps), so no library is
+bundled; on the simulator it returns to the TV's launcher.
+
+**LG webOS Simulator, 2026-12-04 (webOS 22 = Chromium 87, webOS 26 = Chromium 132, muted test copy):**
+- webOS 22 needed an `Array/String/TypedArray.prototype.at` polyfill (in `web/index.html`); without
+  it Dart's error path looped and the page was killed. TV browsers report 1920×1080 at pixel ratio
+  1, so the 720 canvas is scaled up on web (`TvRoot`, now `lib/core/tv/tv_root.dart`).
+- Passed: first run (name, character offer), Home, child Settings, parent gate (number pad),
+  dashboard, Parent Settings, Children (add / switch / delete), Child Profile, Parent Controls,
+  Privacy, About; Catch Letter, Catch World, Learn Blaster 3D, Build the Picture, Turbo Race;
+  Back (back / pause / leave app); progress kept across relaunch.
+- Remote fixes found by this pass (all TVs, Android TV re-checked on the emulator):
+  child Settings rows had no focus ring and sound switches were separate stops (rows now ring, a
+  switch row is one stop and OK flips it); Material back arrows / text buttons had a faint grey
+  focus (now the yellow fill + white ring on TV); Up/Down were trapped in text fields (Add Child)
+  and now leave them; Left/Right could not reach a button inside a list row (Children → delete);
+  pages of text with only a back arrow (Privacy) could not scroll.
+- Parent text that named the iPhone (voice tips, the offline/privacy line) has TV-browser versions;
+  English until translated, like the Android lines.
+- Speed on the Mac simulator is not TV speed (Learn Blaster 94 fps there).
 
 ### 3. Performance
 - Use the CanvasKit renderer (most TV browsers are too old for the WebAssembly renderer).
@@ -73,6 +92,12 @@ Still needs the real TVs: actual key codes, and that LG's exit needs `webOSTV.js
   browsers that struggle, as on the Bravia.
 
 ### 4. Packaging
+**Done 2026-12-04:** `tool/package_lg.sh` → `build/tv/com.cyes.chihchi_<version>_all.ipk` (installs and
+runs on both simulators). `tool/package_samsung.sh` prepares `build/tv/samsung-app` with
+`config.xml` (package `CyesChChTV`, Tizen 6.5+, internet only for Google Fonts) and the 512×423
+icon, and signs a `.wgt` when given a Tizen Studio certificate profile (needs the user's Samsung
+account). Web icons/favicon are ChihChi's. Steps: `docs/store/lg-webos/`, `docs/store/samsung-tizen/`.
+
 - **LG:** `appinfo.json`, icons (80×80, 130×130), splash; package with `ares-package`, install with
   `ares-install` to the TV in developer mode or the Simulator.
 - **Samsung:** `config.xml` (TV profile, privileges for key input and app exit), icon; package and
@@ -86,6 +111,15 @@ Still needs the real TVs: actual key codes, and that LG's exit needs `webOSTV.js
 
 ## Order
 1 → 2 (test in desktop Chrome with `?tv=1`) → LG Simulator → real LG TV → Samsung TV → 3 → 4 → 5.
+
+## Still open (needs the user's TVs / accounts)
+- Real LG TV: developer mode, install, speed of the 3D games and Turbo Race, voices, Back exit.
+- Samsung: Tizen Studio + Samsung certificate (user's Samsung account, TV's DUID), then the same
+  checks on the real TV. Samsung's emulator doesn't run on Apple Silicon. Minimum Tizen 6.5 is
+  unconfirmed.
+- Store accounts and listings (LG Seller Lounge, Samsung Seller Office); privacy policy page should
+  mention that the TV app fetches some languages' fonts from Google Fonts.
+- Media keys, translations of the new TV-browser parent lines.
 
 ## Risks
 - Flutter web on older TV browsers may be slow or fail to start; the oldest TV models may need to be

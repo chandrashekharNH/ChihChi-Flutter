@@ -185,28 +185,42 @@ class ParentText {
   static final seeWeeklyActivity = L("See weekly activity & insights");
 }
 
-/// Lines that name the iPhone or Apple have an Android version. The Android lines are new, so
-/// they show in English until they are translated.
+/// Lines that name the iPhone or Apple have an Android version and a TV-browser (Samsung / LG web
+/// app) version. Those lines are new, so they show in English until they are translated.
 class ParentPlatformText {
   static bool get _android => _isAndroid;
   static bool _isAndroid = false;
+  static bool _isWeb = false;
 
-  /// Set once at start-up from `Platform.isAndroid`.
-  static void configure({required bool android}) => _isAndroid = android;
+  /// Set once at start-up from `Platform.isAndroid` and whether this is the web (TV) app.
+  static void configure({required bool android, bool web = false}) {
+    _isAndroid = android;
+    _isWeb = web;
+  }
 
-  static Localized get noInternet => _android
+  static Localized get noInternet => _isWeb
+      ? L("Works offline. The internet is only used to fetch the letters (font) for some languages, such as Hindi, Arabic or Chinese, from Google Fonts the first time they are shown. No personal data is sent")
+      : _android
       ? L("Works fully offline. The internet is only used, when a grown-up chooses, to buy or restore Full Adventure through Google Play. No personal data is sent")
       : ParentText.noInternet;
 
-  static Localized voiceMissing(String name) => _android
+  static Localized voiceMissing(String name) => _isWeb
+      ? L("No {0} voice is available on this TV, so {0} cannot be spoken properly. Some TVs can add voices in their own settings (look for Text-to-speech).", args: [name])
+      : _android
       ? L("No {0} voice is installed on this phone, so {0} cannot be spoken properly. Install one in the phone's Settings: Text-to-speech output › Speech engine › Install voice data › {0}.", args: [name])
       : ParentText.voiceMissing(name);
 
-  static Localized get voiceTip => _android
+  static Localized get voiceTip => _isWeb
+      ? L("This is the TV's built-in voice, which can sound robotic. Some TVs offer clearer voices in their own settings (look for Text-to-speech). ChihChi uses the best voice available, with no other change needed.")
+      : _android
       ? L("This voice can sound robotic. For a clearer, more natural voice, install a higher-quality voice for this language in the phone's Settings: Text-to-speech output › Speech engine › Install voice data. ChihChi uses the best voice installed, with no other change needed.")
       : ParentText.voiceTip;
 
-  static Localized get voiceGood => _android ? L('ChihChi is using a natural voice installed on this phone.') : ParentText.voiceGood;
+  static Localized get voiceGood => _isWeb
+      ? L('ChihChi is using a natural voice on this TV.')
+      : _android
+          ? L('ChihChi is using a natural voice installed on this phone.')
+          : ParentText.voiceGood;
 
   static Localized get micDenied =>
       _android ? L('Microphone access is off. Turn it on in Settings › Apps › ChihChi › Permissions to record.') : ParentText.micDenied;

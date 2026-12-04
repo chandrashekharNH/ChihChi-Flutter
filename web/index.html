@@ -42,6 +42,22 @@
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
   <script>
+    // Older TV browsers (LG webOS 22 is Chromium 87; .at() arrived in Chromium 92): the app's
+    // compiled code uses .at(), so add it where it is missing. Newer browsers keep their own.
+    (function () {
+      function at(n) {
+        n = Math.trunc(n) || 0;
+        if (n < 0) n += this.length;
+        return n < 0 || n >= this.length ? undefined : this[n];
+      }
+      var types = [Array, String, Int8Array, Uint8Array, Uint8ClampedArray, Int16Array, Uint16Array,
+        Int32Array, Uint32Array, Float32Array, Float64Array];
+      if (typeof BigInt64Array !== 'undefined') types.push(BigInt64Array, BigUint64Array);
+      types.forEach(function (T) {
+        if (!T.prototype.at) Object.defineProperty(T.prototype, 'at', { value: at, writable: true, configurable: true });
+      });
+    })();
+
     // Samsung (Tizen) and LG (webOS) TV remotes. Their Back button sends its own key code
     // (Samsung 10009, LG 461); the app treats Escape as Back, so it is passed on as Escape.
     (function () {
@@ -63,6 +79,8 @@
       try {
         if (window.tizen && tizen.application) return tizen.application.getCurrentApplication().exit();
         if (window.webOS && webOS.platformBack) return webOS.platformBack();
+        // LG's runtime itself (what webOSTV.js's platformBack calls), so no library is needed.
+        if (window.PalmSystem && PalmSystem.platformBack) return PalmSystem.platformBack();
       } catch (e) {}
       window.close();
     };
