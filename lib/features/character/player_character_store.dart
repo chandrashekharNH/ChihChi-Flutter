@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../services/progress/child_profile_files.dart';
 import 'avatar_appearance.dart';
+import '../../data/storage/safe_write.dart';
 
 /// Draws a small picture of a look (set by the character feature once it can paint).
 typedef PortraitRenderer = Future<Uint8List?> Function(AvatarAppearance look);
@@ -94,9 +95,8 @@ class PlayerCharacterStore extends ChangeNotifier {
   void _write() {
     try {
       _directory.createSync(recursive: true);
-      _file.writeAsStringSync(
-          jsonEncode({'isEnabled': _isEnabled, 'appearance': _appearance.toJson(), 'version': _version}),
-          flush: true);
+      writeStringSafelySync(
+          _file, jsonEncode({'isEnabled': _isEnabled, 'appearance': _appearance.toJson(), 'version': _version}));
     } catch (_) {
       // Stays in memory for this session; the game keeps working.
     }

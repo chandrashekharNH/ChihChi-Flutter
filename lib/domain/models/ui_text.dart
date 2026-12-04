@@ -194,6 +194,11 @@ class UIText {
   static final takePhoto = L('Take Photo');
   static final choosePhoto = L('Choose Photo');
   static final myPhoto = L('My Photo');
+  // TVs: choosing from the TV's own pictures.
+  static final myPhotoPuzzleSubtitleTv = L('Choose a picture and turn it into a puzzle!');
+  static final tvPhotosAsk = L('To make a puzzle from a photo, ChihChi needs to see the pictures on this TV. They never leave the TV.');
+  static final tvPhotosAllow = L('Allow');
+  static final tvPhotosNone = L('No photos on this TV yet. Add some with a USB stick, then try again.');
 
   // Saying your name
   static final holdAndSayName = L('Hold 🎤 and say your name');

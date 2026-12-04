@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -22,6 +23,9 @@ import '../common/game_overlays.dart';
 import '../settings/language_switch_button.dart';
 import '../store/full_adventure_unlock_flow.dart';
 import 'puzzle_game_view_model.dart';
+import '../../core/tv/tv_tappable.dart';
+import 'package:flutter/services.dart';
+import '../../core/tv/tv_game_keys.dart';
 
 String formatPuzzleTime(double seconds) {
   final total = seconds.floor();
@@ -69,6 +73,7 @@ class _PuzzleGameViewState extends State<PuzzleGameView> {
 
   @override
   void dispose() {
+    _peekTimer?.cancel();
     _appState.removeListener(_languageChanged);
     _appState.audioService.stopBackgroundMusic();
     _vm?.removeListener(_changed);
@@ -167,7 +172,14 @@ class _PuzzleGameViewState extends State<PuzzleGameView> {
     final vm = _vm;
     final language = _appState.language;
     return Scaffold(
-      body: Container(
+      body: TvGameKeys(
+        // Controller shortcuts for the Rotate and Hint buttons.
+        buttons: {
+          LogicalKeyboardKey.gameButtonY: () => _vm?.rotate(),
+          LogicalKeyboardKey.gameButtonRight1: () => _vm?.rotate(),
+          LogicalKeyboardKey.gameButtonX: () => _vm?.hint(),
+        },
+        child: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(colors: [rgb(0.42, 0.72, 1), rgb(0.68, 0.52, 0.98)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
         ),
@@ -209,7 +221,7 @@ class _PuzzleGameViewState extends State<PuzzleGameView> {
                     _grandFinale ? _finale(language) : _completionCard(vm, vm.completion!, language),
                 ]),
               ),
-      ),
+      )),
     );
   }
 
@@ -217,7 +229,7 @@ class _PuzzleGameViewState extends State<PuzzleGameView> {
         Semantics(
           button: true,
           label: UIText.closeGame.resolve(language),
-          child: GestureDetector(
+          child: TvTappable(
             onTap: () => Navigator.of(context).pop(),
             child: Container(
               width: 44,
@@ -250,15 +262,28 @@ class _PuzzleGameViewState extends State<PuzzleGameView> {
         const LanguageSwitchButton(),
       ]);
 
+  Timer? _peekTimer;
+
+  void _peekBriefly() {
+    setState(() => _peeking = true);
+    _peekTimer?.cancel();
+    _peekTimer = Timer(const Duration(milliseconds: 1800), () {
+      if (mounted) setState(() => _peeking = false);
+    });
+  }
+
   Widget _controls(PuzzleGameViewModel vm, AppLanguage language) {
     Widget button(String icon, String title, Color color, {VoidCallback? onTap, bool hold = false}) => Semantics(
           button: true,
           label: title,
-          child: GestureDetector(
+          child: TvTappable(
             onTap: onTap,
             onTapDown: hold ? (_) => setState(() => _peeking = true) : null,
             onTapUp: hold ? (_) => setState(() => _peeking = false) : null,
             onTapCancel: hold ? () => setState(() => _peeking = false) : null,
+            // A remote can't hold a button down: OK shows the picture for a moment instead.
+            onActivate: hold ? _peekBriefly : null,
+            radius: 18,
             child: Container(
               width: 82,
               height: 64,
@@ -296,7 +321,8 @@ class _PuzzleGameViewState extends State<PuzzleGameView> {
             FittedBox(child: Text(title, style: kid(11, weight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.75)))),
           ]),
         );
-    Widget pill(String title, Color color, VoidCallback onTap) => GestureDetector(
+    Widget pill(String title, Color color, VoidCallback onTap, {bool main = false}) => TvTappable(
+          takesFocus: main,
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -353,8 +379,8 @@ class _PuzzleGameViewState extends State<PuzzleGameView> {
                     ]),
                   ),
                 Wrap(spacing: 12, runSpacing: 10, alignment: WrapAlignment.center, children: [
-                  pill('↻ ${UIText.playAgain.resolve(language)}', Colors.orange, () => _start(vm.puzzle, vm.level)),
-                  if (next != null) pill('${UIText.nextPuzzle.resolve(language)} ▶', Colors.green, () => _start(next.$1, next.$2)),
+                  pill('↻ ${UIText.playAgain.resolve(language)}', Colors.orange, () => _start(vm.puzzle, vm.level), main: next == null),
+                  if (next != null) pill('${UIText.nextPuzzle.resolve(language)} ▶', Colors.green, () => _start(next.$1, next.$2), main: true),
                 ]),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
@@ -413,7 +439,8 @@ class _PuzzleGameViewState extends State<PuzzleGameView> {
                   const SizedBox(height: 12),
                   Text('🎉 ${UIText.congratulations.resolve(language)}', style: kid(22, color: Colors.white)),
                   const SizedBox(height: 12),
-                  GestureDetector(
+                  TvTappable(
+                    takesFocus: true,
                     onTap: () => Navigator.of(context).pop(),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),

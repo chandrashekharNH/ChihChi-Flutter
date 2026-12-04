@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../services/progress/child_profile_files.dart';
 import 'ar_explorer_mission.dart';
 import 'ar_explorer_world_content.dart';
+import '../../data/storage/safe_write.dart';
 
 /// Everything AR Explorer remembers, saved as one small JSON file on this device (next to the
 /// child's name recording). Kept apart from `PlayerProgress`. Stars still go to the shared reward
@@ -172,7 +173,7 @@ class ARExplorerProgressStore extends ChangeNotifier {
   void _write() {
     try {
       _file.parent.createSync(recursive: true);
-      _file.writeAsStringSync(jsonEncode(progress.toJson()), flush: true);
+      writeStringSafelySync(_file, jsonEncode(progress.toJson()));
     } catch (_) {
       // Progress stays in memory for this session; the game keeps working.
     }

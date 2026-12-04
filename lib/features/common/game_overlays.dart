@@ -8,6 +8,7 @@ import '../../domain/models/app_language.dart';
 import '../../domain/models/reward_type.dart';
 import '../../domain/models/ui_text.dart';
 import '../../domain/models/world_theme.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// A dark rounded card that springs in, used for game messages.
 class GameCard extends StatelessWidget {
@@ -140,8 +141,9 @@ class PauseOverlay extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Text('⏸ ${UIText.paused.resolve(language)}', style: kid(28, color: Colors.white)),
               const SizedBox(height: 24),
-              GestureDetector(
+              TvTappable(
                 onTap: onResume,
+                takesFocus: true,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 14),
                   decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(40)),
@@ -249,8 +251,9 @@ class LevelCompleteOverlay extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 20),
-                  GestureDetector(
+                  TvTappable(
                     onTap: onContinue,
+                    takesFocus: true,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 14),
                       decoration: BoxDecoration(

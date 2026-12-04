@@ -16,6 +16,7 @@ import 'avatar_appearance.dart';
 import 'character_text.dart';
 import 'face_capture_model.dart';
 import 'face_feature_reader.dart';
+import '../../core/tv/tv_tappable.dart';
 
 enum _Step { gate, intro, camera, confirm, creating, failed, noCamera }
 
@@ -304,7 +305,7 @@ class _CharacterPhotoFlowState extends State<CharacterPhotoFlow> with SingleTick
             button: true,
             enabled: good,
             label: CharacterText.takePhoto.resolve(language),
-            child: GestureDetector(
+            child: TvTappable(
               onTap: good ? _capture : null,
               child: Container(
                 width: 84,
@@ -350,7 +351,7 @@ class _CharacterPhotoFlowState extends State<CharacterPhotoFlow> with SingleTick
         padding: const EdgeInsets.only(top: 6),
         child: Semantics(
           button: true,
-          child: GestureDetector(
+          child: TvTappable(
             onTap: onTap,
             child: Container(
               width: double.infinity,

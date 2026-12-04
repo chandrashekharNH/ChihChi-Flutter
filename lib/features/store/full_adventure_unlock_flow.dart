@@ -17,6 +17,7 @@ import '../../services/progress/progress_service.dart';
 import '../parent/parent_components.dart';
 import '../parent/parent_gate_view.dart';
 import 'store_text.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// What a child sees on reaching Full Adventure content: a celebration and "ask a grown-up". No
 /// price or payment button is shown until a grown-up passes the parent gate.
@@ -119,7 +120,7 @@ class _FullAdventureUnlockFlowState extends State<FullAdventureUnlockFlow> {
               const Spacer(),
               Semantics(
                 button: true,
-                child: GestureDetector(
+                child: TvTappable(
                   onTap: () {
                     appState.audioService.playEffect(SoundEffect.buttonTap);
                     setState(() => _step = _Step.gate);

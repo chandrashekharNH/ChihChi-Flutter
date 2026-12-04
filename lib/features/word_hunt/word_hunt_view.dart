@@ -15,6 +15,9 @@ import '../common/play_boost_hud.dart';
 import '../common/wrong_catch_card.dart';
 import '../settings/language_switch_button.dart';
 import 'word_hunt_view_model.dart';
+import '../../core/device_profile.dart';
+import '../../core/tv/tv_tappable.dart';
+import '../../core/tv/tv_game_keys.dart';
 
 /// Catch World: find the named object among the drifting pictures.
 class WordHuntView extends StatefulWidget {
@@ -79,6 +82,18 @@ class _WordHuntViewState extends State<WordHuntView> {
 
   void _tap() => _appState.audioService.playEffect(SoundEffect.buttonTap);
 
+  void _pause(WordHuntViewModel vm) {
+    _tap();
+    vm.pauseGame();
+    setState(() => _showPause = true);
+  }
+
+  void _resume(WordHuntViewModel vm) {
+    _tap();
+    setState(() => _showPause = false);
+    vm.resumeGame();
+  }
+
   void _finish(WordHuntViewModel vm) {
     _tap();
     final progress = context.read<ProgressService>();
@@ -96,7 +111,11 @@ class _WordHuntViewState extends State<WordHuntView> {
     final theme = _appState.theme;
     final state = vm.gameState;
     return Scaffold(
-      body: Container(
+      body: TvGameKeys(
+        isPaused: _showPause,
+        onPause: vm.gameState is GamePlaying ? () => _pause(vm) : null,
+        onResume: () => _resume(vm),
+        child: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(colors: [theme.gradientTop, theme.gradientBottom], begin: Alignment.topLeft, end: Alignment.bottomRight),
         ),
@@ -106,7 +125,10 @@ class _WordHuntViewState extends State<WordHuntView> {
           isComplete: vm.isLevelCompleted,
           bottomInset: 50,
           child: Stack(children: [
-            Positioned.fill(child: GameView(scene: vm.scene..topInset = MediaQuery.paddingOf(context).top)),
+            Positioned.fill(child: GameView(
+                scene: vm.scene
+                  ..topInset = MediaQuery.paddingOf(context).top
+                  ..fitSpeedToHeight = DeviceProfile.of(context).isTv)),
             Positioned.fill(
               child: PlayBoostHUD(
                 boost: vm.boost,
@@ -176,11 +198,7 @@ class _WordHuntViewState extends State<WordHuntView> {
               PauseOverlay(
                 language: language,
                 color: theme.primaryColor,
-                onResume: () {
-                  _tap();
-                  setState(() => _showPause = false);
-                  vm.resumeGame();
-                },
+                onResume: () => _resume(vm),
                 onExit: () {
                   _tap();
                   Navigator.of(context).pop();
@@ -188,7 +206,7 @@ class _WordHuntViewState extends State<WordHuntView> {
               ),
           ]),
         ),
-      ),
+      )),
     );
   }
 
@@ -200,12 +218,8 @@ class _WordHuntViewState extends State<WordHuntView> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         child: Row(children: [
-          GestureDetector(
-            onTap: () {
-              _tap();
-              vm.pauseGame();
-              setState(() => _showPause = true);
-            },
+          TvTappable(
+            onTap: () => _pause(vm),
             child: const Icon(Icons.pause_circle_filled, size: 32, color: Colors.white),
           ),
           const SizedBox(width: 10),
@@ -254,7 +268,7 @@ class _WordHuntViewState extends State<WordHuntView> {
               Semantics(
                 button: true,
                 label: UIText.sayItAgain.resolve(language),
-                child: GestureDetector(
+                child: TvTappable(
                   onTap: vm.repeatInstruction,
                   child: Container(
                     width: 40,
@@ -304,7 +318,8 @@ class _WordHuntViewState extends State<WordHuntView> {
                 Text(UIText.score(vm.score).resolve(language), style: kid(19, weight: FontWeight.w700, color: Colors.yellow)),
                 const SizedBox(height: 16),
                 Wrap(spacing: 12, runSpacing: 12, alignment: WrapAlignment.center, children: [
-                  GestureDetector(
+                  TvTappable(
+                    takesFocus: true,
                     onTap: () {
                       _tap();
                       setState(() => _showPause = false);
@@ -320,7 +335,7 @@ class _WordHuntViewState extends State<WordHuntView> {
                       ]),
                     ),
                   ),
-                  GestureDetector(
+                  TvTappable(
                     onTap: () => _finish(vm),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),

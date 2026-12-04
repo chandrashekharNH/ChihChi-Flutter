@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../core/device_profile.dart';
 import '../../core/store/entitlement_manager.dart';
 import '../../data/storage/player_progress.dart';
 import '../../domain/models/app_language.dart';
@@ -20,6 +21,7 @@ import 'parent_controls_view.dart';
 import 'parent_privacy_view.dart';
 import 'parent_statistics.dart';
 import 'parent_text.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// Opens the character studio for the child who is playing.
 void openCharacterStudio(BuildContext context) {
@@ -53,7 +55,10 @@ class ParentSettingsView extends StatelessWidget {
         );
     return ParentPage(title: ParentText.parentSettings.resolve(language), children: [
       ParentSection(
-        footer: (entitlements.isPremium ? StoreText.unlockedHere : StoreText.freeVersion).resolve(language),
+        footer: (entitlements.isPremium
+                ? StoreText.unlockedHere
+                : (DeviceProfile.of(context).supportsCamera ? StoreText.freeVersion : StoreText.freeVersionTv))
+            .resolve(language),
         children: [
           link(Icons.workspace_premium, StoreText.title.resolve(language), () => push(const FullAdventureView()),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -339,7 +344,9 @@ class _ChildProfileViewState extends State<ChildProfileView> {
             ),
           ),
         ]),
-        ParentSection(
+        // No name recording on a TV: there is no microphone.
+        if (DeviceProfile.of(context).supportsMicrophone)
+          ParentSection(
           header: ParentText.nameVoice.resolve(language),
           footer: ParentText.nameVoiceFooter.resolve(language),
           children: [
@@ -396,7 +403,7 @@ class _ChildProfileViewState extends State<ChildProfileView> {
                   button: true,
                   selected: _avatar == option,
                   label: option,
-                  child: GestureDetector(
+                  child: TvTappable(
                     onTap: () => setState(() => _avatar = option),
                     child: Container(
                       width: 52,

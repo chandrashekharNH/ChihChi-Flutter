@@ -9,6 +9,7 @@ import '../../core/app_state.dart';
 import '../../core/ui/kid_text.dart';
 import '../../domain/models/app_language.dart';
 import '../../game/engine/game_scene.dart';
+import '../../services/audio/music_synthesizer.dart';
 import '../../services/progress/progress_service.dart';
 import '../character/player_character_store.dart';
 import '../character/player_marker.dart';
@@ -16,6 +17,10 @@ import 'turbo_race_content.dart';
 import 'turbo_race_progress_store.dart';
 import 'turbo_race_text.dart';
 import 'turbo_race_view_model.dart';
+import '../../core/device_profile.dart';
+import '../../core/tv/tv_tappable.dart';
+import '../../core/tv/tv_game_keys.dart';
+import 'turbo_remote_controls.dart';
 
 /// One race: the 3D-look road, drag-to-steer, the racing HUD, the intro and countdown, pause and results.
 class TurboRaceView extends StatefulWidget {
@@ -39,7 +44,7 @@ class _TurboRaceViewState extends State<TurboRaceView> with WidgetsBindingObserv
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    _appState.audioService.startBackgroundMusic();
+    _appState.audioService.startBackgroundMusic(tune: MusicTune.race);
     _loadFace();
     _startAttempt();
   }
@@ -101,6 +106,8 @@ class _TurboRaceViewState extends State<TurboRaceView> with WidgetsBindingObserv
     )..addListener(_changed);
     vm.scene.playerFace = _face;
     vm.scene.reduceMotion = context.read<ProgressService>().progress.reducedMotion;
+    vm.scene.lowDetail = DeviceProfile.of(context).isLowPower;
+    if (vm.scene.lowDetail) vm.scene.renderScale = 0.75;
     _vm = vm;
     vm.start();
     if (mounted) setState(() {});
@@ -110,15 +117,24 @@ class _TurboRaceViewState extends State<TurboRaceView> with WidgetsBindingObserv
   Widget build(BuildContext context) {
     final vm = _vm;
     final language = _appState.language;
+    // A TV car drives by itself (TurboRemoteControls), so a lifted touch from an air-mouse remote
+    // or a mouse must not stop it: nothing on a remote could start it again.
+    final keepsDriving = DeviceProfile.of(context).isTv;
     return Scaffold(
       backgroundColor: Colors.black,
       body: vm == null
           ? const SizedBox.shrink()
-          : Stack(children: [
+          : TvGameKeys(
+              isPaused: vm.phase == TurboPhase.paused,
+              onPause: vm.pause,
+              onResume: vm.resume,
+              child: Stack(children: [
               // Hold anywhere to drive, and slide to steer: the further from where the finger
               // landed, the harder the turn. Lifting the finger lets the car roll to a stop.
               Positioned.fill(
-                child: Listener(
+                child: TurboRemoteControls(
+                  vm: vm,
+                  child: Listener(
                   behavior: HitTestBehavior.opaque,
                   onPointerDown: (e) {
                     _steerStart = e.position.dx;
@@ -127,19 +143,19 @@ class _TurboRaceViewState extends State<TurboRaceView> with WidgetsBindingObserv
                   },
                   onPointerMove: (e) => vm.setSteer((e.position.dx - _steerStart) / 70),
                   onPointerUp: (_) {
-                    vm.setHolding(false);
+                    vm.setHolding(keepsDriving);
                     vm.setSteer(0);
                   },
                   onPointerCancel: (_) {
-                    vm.setHolding(false);
+                    vm.setHolding(keepsDriving);
                     vm.setSteer(0);
                   },
                   child: GameView(key: ObjectKey(vm), scene: vm.scene),
-                ),
+                )),
               ),
               if (vm.phase != TurboPhase.finished) SafeArea(child: _TurboHUD(vm: vm, language: language)),
               ..._overlays(vm, language),
-            ]),
+            ])),
     );
   }
 
@@ -250,7 +266,7 @@ class _TurboHUD extends StatelessWidget {
           Semantics(
             button: true,
             label: TurboRaceText.paused.resolve(language),
-            child: GestureDetector(
+            child: TvTappable(
               onTap: vm.pause,
               child: Container(
                 width: 48,
@@ -297,7 +313,8 @@ class _TurboHUD extends StatelessWidget {
         IgnorePointer(
           child: vm.showsHoldHint && (vm.phase == TurboPhase.racing || vm.phase == TurboPhase.countdown)
               ? _HoldHint(text: TurboRaceText.holdToDrive.resolve(language))
-              : vm.phase == TurboPhase.racing && vm.isHolding && !vm.hasSteered
+              // "Hold and slide" is a touch tip; a TV steers with the remote.
+              : vm.phase == TurboPhase.racing && vm.isHolding && !vm.hasSteered && !DeviceProfile.of(context).isTv
                   ? Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(30)),
@@ -355,7 +372,7 @@ class _TurboHUD extends StatelessWidget {
     return Semantics(
       button: true,
       label: (ready ? TurboRaceText.boostReady : TurboRaceText.boost).resolve(language),
-      child: GestureDetector(
+      child: TvTappable(
         onTap: ready ? vm.fireBoost : null,
         child: Container(
           width: 84,
@@ -604,8 +621,9 @@ class TurboRaceButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => TvTappable(
         onTap: onTap,
+        takesFocus: primary,
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(vertical: 14),

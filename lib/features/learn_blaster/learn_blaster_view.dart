@@ -14,6 +14,8 @@ import '../common/play_boost_hud.dart';
 import '../common/wrong_catch_card.dart';
 import '../settings/language_switch_button.dart';
 import 'learn_blaster_view_model.dart';
+import '../../core/device_profile.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// Learn Blaster: hold the blaster, aim at the balloon that matches the prompt, tap to fire.
 class LearnBlasterView extends StatefulWidget {
@@ -89,7 +91,7 @@ class _LearnBlasterViewState extends State<LearnBlasterView> {
         bottomInset: 150,
         child: Stack(children: [
           // A fresh scene view whenever the level restarts in a new language.
-          Positioned.fill(child: GameView(key: ObjectKey(vm), scene: vm.scene, handlesDrag: true)),
+          Positioned.fill(child: GameView(key: ObjectKey(vm), scene: vm.scene..touchTips = !DeviceProfile.of(context).isTv, handlesDrag: true)),
           Positioned.fill(
             child: PlayBoostHUD(
               boost: vm.boost,
@@ -106,7 +108,7 @@ class _LearnBlasterViewState extends State<LearnBlasterView> {
               stars: vm.completedStars!,
               lines: [UIText.score(vm.score).resolve(language)],
               rewards: vm.sessionRewards,
-              extra: GestureDetector(
+              extra: TvTappable(
                 onTap: () {
                   vm.saveResults(context.read<ProgressService>());
                   vm.start();
@@ -142,7 +144,7 @@ class _LearnBlasterViewState extends State<LearnBlasterView> {
             duration: const Duration(milliseconds: 250),
             child: feedback != null
                 ? KeyedSubtree(key: ValueKey(feedback), child: _feedback(feedback, language))
-                : vm.showsShootTip
+                : vm.showsShootTip && !DeviceProfile.of(context).isTv
                     ? Container(
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                         decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(30)),
@@ -169,7 +171,7 @@ class _LearnBlasterViewState extends State<LearnBlasterView> {
         Semantics(
           button: true,
           label: UIText.closeGame.resolve(language),
-          child: GestureDetector(
+          child: TvTappable(
             onTap: () => Navigator.of(context).pop(),
             child: Container(
               width: 44,
@@ -225,7 +227,7 @@ class _LearnBlasterViewState extends State<LearnBlasterView> {
           Semantics(
             button: true,
             label: UIText.sayItAgain.resolve(language),
-            child: GestureDetector(
+            child: TvTappable(
               onTap: vm.repeatInstruction,
               child: Container(
                 width: 44,

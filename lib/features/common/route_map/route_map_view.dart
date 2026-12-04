@@ -9,6 +9,7 @@ import '../../../core/ui/seeded_random.dart';
 import '../../../domain/models/app_language.dart';
 import 'route_map_content.dart';
 import 'route_map_text.dart';
+import '../../../core/tv/tv_tappable.dart';
 
 /// One tall illustrated map from the start (bottom) to the last land (top): the road winds
 /// through each land's levels and ends at its hub. A marker waits at the next level.
@@ -180,6 +181,20 @@ class _RouteMapViewState extends State<RouteMapView> with TickerProviderStateMix
           ),
       ];
 
+  /// The stop the remote starts on: the next level, or — when the marker stands on a place, e.g. all
+  /// of a land's levels are done — the last stop before it, so a TV remote never starts on Back.
+  RouteMapSpot? get _focusSpot {
+    final marker = widget.markerSpot;
+    if (!marker.isStart && !marker.isHub) return marker;
+    final journey = widget.content.journey;
+    final index = journey.indexOf(marker);
+    for (var i = index - 1; i >= 0; i--) {
+      final spot = journey[i];
+      if (!spot.isStart && !spot.isHub && (widget.content.stop(spot.value)?.isPlayable ?? false)) return spot;
+    }
+    return null;
+  }
+
   Widget _spotView(RouteMapSpot spot, AppLanguage language) {
     if (spot.isStart) return _HubView(hub: widget.content.start, isReached: true);
     if (spot.isHub) {
@@ -198,6 +213,7 @@ class _RouteMapViewState extends State<RouteMapView> with TickerProviderStateMix
       stop: stop,
       openColor: widget.content.openColor,
       isNext: widget.markerSpot == spot,
+      takesFocus: _focusSpot == spot,
       hereText: RouteMapText.youAreHere(language),
       pulse: _pulse,
       ripple: _ripple,
@@ -382,7 +398,7 @@ class _HubView extends StatelessWidget {
       button: onTap != null,
       label: hub.name,
       excludeSemantics: true,
-      child: onTap == null ? label : GestureDetector(onTap: onTap, child: label),
+      child: onTap == null ? label : TvTappable(onTap: onTap, child: label),
     );
   }
 }
@@ -392,6 +408,7 @@ class _StopView extends StatelessWidget {
     required this.stop,
     required this.openColor,
     required this.isNext,
+    this.takesFocus = false,
     required this.hereText,
     required this.pulse,
     required this.ripple,
@@ -401,6 +418,9 @@ class _StopView extends StatelessWidget {
   final RouteMapStop stop;
   final Color openColor;
   final bool isNext;
+
+  /// Where a TV remote starts on this map.
+  final bool takesFocus;
   final String hereText;
   final Animation<double> pulse;
   final Animation<double> ripple;
@@ -457,8 +477,11 @@ class _StopView extends StatelessWidget {
       button: true,
       label: stop.accessibilityLabel,
       excludeSemantics: true,
-      child: GestureDetector(
+      child: TvTappable(
         onTap: onTap,
+        // On a TV the remote starts on the level to play next ("You are here").
+        autofocus: takesFocus,
+        radius: 45,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           SizedBox(
             width: 90,

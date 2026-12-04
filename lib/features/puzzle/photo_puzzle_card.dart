@@ -12,9 +12,15 @@ import '../../core/ui/palette.dart';
 import '../../domain/models/ui_text.dart';
 import '../../game/puzzle/puzzle_art_renderer.dart';
 import '../../services/audio/audio_service.dart';
+import '../../core/device_profile.dart';
+import '../../core/tv/tv_photos.dart';
+import '../../core/tv/tv_tappable.dart';
+import 'tv_photo_browser.dart';
 
 /// "My Photo Puzzle": the child takes a photo (or picks one) and plays it as a puzzle. The photo
-/// is only held in memory for the puzzle and is never saved or shared.
+/// is only held in memory for the puzzle and is never saved or shared. On a TV there is no
+/// camera: the photo comes from the TV's own pictures, and the card is hidden on TVs that can't
+/// show them (newer Android TVs, whose photo picker can't be used with a remote).
 class PhotoPuzzleCard extends StatefulWidget {
   const PhotoPuzzleCard({super.key, this.isCompact = false, this.isLocked = false, this.onLocked, required this.onPhoto});
 
@@ -33,6 +39,20 @@ class PhotoPuzzleCard extends StatefulWidget {
 class _PhotoPuzzleCardState extends State<PhotoPuzzleCard> {
   bool _preparing = false;
 
+  /// TVs only: whether this TV can show its pictures (asked once; hidden until it answers).
+  bool? _tvHasPhotos;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_tvHasPhotos == null && DeviceProfile.of(context).isTv) {
+      _tvHasPhotos = false;
+      TvPhotos.source().then((source) {
+        if (mounted) setState(() => _tvHasPhotos = source == TvPhotoSource.browser);
+      });
+    }
+  }
+
   Future<void> _pick(ImageSource source) async {
     context.read<AppState>().audioService.playEffect(SoundEffect.buttonTap);
     if (widget.isLocked) {
@@ -40,16 +60,28 @@ class _PhotoPuzzleCardState extends State<PhotoPuzzleCard> {
       return;
     }
     try {
-      final file = await ImagePicker().pickImage(source: source, maxWidth: PuzzleArtRenderer.pixelSize, maxHeight: PuzzleArtRenderer.pixelSize);
-      if (file == null) return;
+      final List<int>? bytes;
+      if (DeviceProfile.of(context).isTv) {
+        bytes = await _pickOnTv();
+      } else {
+        final file = await ImagePicker().pickImage(source: source, maxWidth: PuzzleArtRenderer.pixelSize, maxHeight: PuzzleArtRenderer.pixelSize);
+        bytes = file == null ? null : await file.readAsBytes();
+      }
+      if (bytes == null || !mounted) return;
       setState(() => _preparing = true);
-      final image = await _prepared(await file.readAsBytes());
+      final image = await _prepared(bytes);
       if (!mounted) return;
       setState(() => _preparing = false);
       if (image != null) widget.onPhoto(image);
     } catch (_) {
       if (mounted) setState(() => _preparing = false);
     }
+  }
+
+  /// TVs: ChihChi's own grid of the TV's pictures.
+  Future<List<int>?> _pickOnTv() async {
+    if (!mounted) return null;
+    return Navigator.of(context).push<Uint8List>(MaterialPageRoute(builder: (_) => const TvPhotoBrowser()));
   }
 
   /// Shrinks photos to the puzzle's canvas size (orientation is already applied by the picker).
@@ -70,10 +102,12 @@ class _PhotoPuzzleCardState extends State<PhotoPuzzleCard> {
   @override
   Widget build(BuildContext context) {
     final language = context.watch<AppState>().language;
+    if (DeviceProfile.of(context).isTv && _tvHasPhotos != true) return const SizedBox.shrink();
+    final showsCamera = DeviceProfile.of(context).supportsCamera;
     Widget pill(String title, IconData icon, ImageSource source) => Semantics(
           button: true,
           label: title,
-          child: GestureDetector(
+          child: TvTappable(
             onTap: _preparing ? null : () => _pick(source),
             child: Container(
               padding: EdgeInsets.symmetric(horizontal: 14, vertical: widget.isCompact ? 8 : 10),
@@ -87,8 +121,10 @@ class _PhotoPuzzleCardState extends State<PhotoPuzzleCard> {
         );
     final buttons = Row(mainAxisSize: MainAxisSize.min, children: [
       if (widget.isLocked) ...[const Text('👑', style: TextStyle(fontSize: 18)), const SizedBox(width: 8)],
-      pill(UIText.takePhoto.resolve(language), Icons.photo_camera, ImageSource.camera),
-      const SizedBox(width: 8),
+      if (showsCamera) ...[
+        pill(UIText.takePhoto.resolve(language), Icons.photo_camera, ImageSource.camera),
+        const SizedBox(width: 8),
+      ],
       pill(UIText.choosePhoto.resolve(language), Icons.photo_library, ImageSource.gallery),
       if (_preparing) ...[const SizedBox(width: 8), const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))],
     ]);
@@ -115,7 +151,7 @@ class _PhotoPuzzleCardState extends State<PhotoPuzzleCard> {
           : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(UIText.myPhotoPuzzle.resolve(language), style: kid(18, color: Colors.white)),
               const SizedBox(height: 10),
-              Text(UIText.myPhotoPuzzleSubtitle.resolve(language), style: kid(13, weight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.9))),
+              Text((showsCamera ? UIText.myPhotoPuzzleSubtitle : UIText.myPhotoPuzzleSubtitleTv).resolve(language), style: kid(13, weight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.9))),
               const SizedBox(height: 10),
               buttons,
             ]),

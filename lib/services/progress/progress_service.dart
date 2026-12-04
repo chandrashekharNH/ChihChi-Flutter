@@ -85,11 +85,25 @@ class ProgressService extends ChangeNotifier implements CatchLetterProgressStori
   /// False until the saved progress has been read.
   bool get isStoreAvailable => _loaded;
 
+  /// Saves run one at a time, so two can never write the file at once.
+  Future<void> _saving = Future.value();
+
   void save() {
     notifyListeners();
     if (!_loaded) return;
     final text = jsonEncode(_profiles.map((p) => p.toJson()).toList());
-    _file.parent.create(recursive: true).then((_) => _file.writeAsString(text)).catchError((_) => _file);
+    _saving = _saving.then((_) => _write(text)).catchError((_) {});
+  }
+
+  /// Writes a temporary file and then swaps it in. If the app is stopped part-way (an update, the
+  /// system closing it, a TV running low on memory), the last complete save is still there —
+  /// writing the file in place could leave it cut short, and a child's progress would be lost.
+  Future<void> _write(String text) async {
+    final file = _file;
+    await file.parent.create(recursive: true);
+    final temporary = File('${file.path}.saving');
+    await temporary.writeAsString(text, flush: true);
+    await temporary.rename(file.path);
   }
 
   // Children (profiles)

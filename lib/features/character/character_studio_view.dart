@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../core/device_profile.dart';
 import '../../core/localization/localized.dart';
 import '../../core/ui/kid_text.dart';
 import '../../core/ui/palette.dart';
@@ -15,6 +16,7 @@ import 'character_text.dart';
 import 'character_view.dart';
 import 'measured_face.dart';
 import 'player_character_store.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// First launch shows "Maybe Later"; My Character (from Home) shows the ChihChi switch.
 enum StudioMode { onboarding, editing }
@@ -143,7 +145,7 @@ class _CharacterStudioViewState extends State<CharacterStudioView> {
         Semantics(
           button: true,
           label: CharacterText.skip.resolve(language),
-          child: GestureDetector(
+          child: TvTappable(
             onTap: _close,
             child: Container(
               width: 44,
@@ -180,7 +182,8 @@ class _CharacterStudioViewState extends State<CharacterStudioView> {
         child: Wrap(alignment: WrapAlignment.center, spacing: 10, runSpacing: 6, children: [
           _chip('🎲 ${CharacterText.surpriseMe.resolve(language)}',
               () => _update((look) => _copyInto(look, AvatarAppearance.randomLook()))),
-          _chip('📸 ${CharacterText.fromMyPhoto.resolve(language)}', _photo),
+          if (DeviceProfile.of(context).supportsCamera)
+            _chip('📸 ${CharacterText.fromMyPhoto.resolve(language)}', _photo),
         ]),
       ),
     ]);
@@ -196,7 +199,7 @@ class _CharacterStudioViewState extends State<CharacterStudioView> {
               child: Semantics(
                 button: true,
                 selected: _category == item,
-                child: GestureDetector(
+                child: TvTappable(
                   onTap: () {
                     context.read<AppState>().audioService.playEffect(SoundEffect.buttonTap);
                     setState(() => _category = item);
@@ -233,7 +236,7 @@ class _CharacterStudioViewState extends State<CharacterStudioView> {
       child: Column(children: [
         Semantics(
           button: true,
-          child: GestureDetector(
+          child: TvTappable(
             onTap: () {
               context.read<AppState>().audioService.playEffect(SoundEffect.buttonTap);
               store.save(_draft);
@@ -307,7 +310,7 @@ class _CharacterStudioViewState extends State<CharacterStudioView> {
   Widget _secondary(String title, VoidCallback onTap) =>
       TextButton(onPressed: onTap, child: Text(title, style: kid(17, weight: FontWeight.w700, color: Colors.white)));
 
-  Widget _chip(String title, VoidCallback onTap) => GestureDetector(
+  Widget _chip(String title, VoidCallback onTap) => TvTappable(
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -382,7 +385,7 @@ class _CharacterStudioViewState extends State<CharacterStudioView> {
     return Semantics(
       button: true,
       selected: selected,
-      child: GestureDetector(
+      child: TvTappable(
         onTap: () {
           progress.setChildGender(gender);
           _update((look) => _copyInto(look, look.styled(gender)));
@@ -410,7 +413,7 @@ class _CharacterStudioViewState extends State<CharacterStudioView> {
     Widget choice(String title, bool isOn) {
       final selected = (_draft.measured != null) == isOn;
       return Expanded(
-        child: GestureDetector(
+        child: TvTappable(
           onTap: () => _update((l) => l.measured = isOn ? _photoFace : null),
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 14),
@@ -469,7 +472,7 @@ class _CharacterStudioViewState extends State<CharacterStudioView> {
               button: true,
               selected: selected,
               label: _optionLabel(value, index, language),
-              child: GestureDetector(
+              child: TvTappable(
                 onTap: () => _update((l) => set(l, value)),
                 child: SizedBox(
                   child: Container(

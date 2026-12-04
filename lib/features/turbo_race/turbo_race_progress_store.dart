@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../services/progress/child_profile_files.dart';
 import 'turbo_race_content.dart';
+import '../../data/storage/safe_write.dart';
 
 /// A race's best result so far.
 class TurboRaceResult {
@@ -113,7 +114,7 @@ class TurboRaceProgressStore extends ChangeNotifier {
     notifyListeners();
     try {
       _file.parent.createSync(recursive: true);
-      _file.writeAsStringSync(jsonEncode(progress.toJson()), flush: true);
+      writeStringSafelySync(_file, jsonEncode(progress.toJson()));
     } catch (_) {
       // Progress stays in memory for this session; the game keeps working.
     }

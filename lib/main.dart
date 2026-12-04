@@ -9,6 +9,9 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
 import 'core/app_state.dart';
+import 'core/device_profile.dart';
+import 'core/ui/emoji_font.dart';
+import 'core/tv/tv_directional_focus.dart';
 import 'core/localization/localized.dart';
 import 'core/store/entitlement_manager.dart';
 import 'core/store/free_uses.dart';
@@ -39,6 +42,10 @@ Future<void> main() async {
 
   final progress = ProgressService();
   await progress.load();
+  final device = await DeviceProfile.load();
+  EmojiFont.configure(isAndroid: Platform.isAndroid, androidSdk: await DeviceProfile.androidSdk());
+  // A TV has no touchscreen: always show which button the remote is on.
+  if (device.isTv) FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
   final appState = AppState();
   final entitlements = EntitlementManager();
   final freeUses = FreeUses();
@@ -50,6 +57,7 @@ Future<void> main() async {
     entitlements: entitlements,
     store: StoreManager(entitlements),
     freeUses: freeUses,
+    device: device,
   ));
 }
 
@@ -61,6 +69,7 @@ class ChihChiApp extends StatefulWidget {
     required this.entitlements,
     required this.store,
     required this.freeUses,
+    this.device = DeviceProfile.handheld,
   });
 
   final AppState appState;
@@ -68,6 +77,7 @@ class ChihChiApp extends StatefulWidget {
   final EntitlementManager entitlements;
   final StoreManager store;
   final FreeUses freeUses;
+  final DeviceProfile device;
 
   @override
   State<ChihChiApp> createState() => _ChihChiAppState();
@@ -139,6 +149,7 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        Provider<DeviceProfile>.value(value: widget.device),
         ChangeNotifierProvider.value(value: widget.appState),
         ChangeNotifierProvider.value(value: widget.progress),
         ChangeNotifierProvider.value(value: _updates),
@@ -160,9 +171,16 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
+          // TV: arrows also scroll long lists to reach buttons not yet on screen.
+          actions: widget.device.isTv
+              ? {...WidgetsApp.defaultActions, DirectionalFocusIntent: TvDirectionalFocusAction()}
+              : null,
           builder: (context, child) => Directionality(
             textDirection: appState.language.isRightToLeft ? TextDirection.rtl : TextDirection.ltr,
-            child: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: child!),
+            child: AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle.light,
+              child: widget.device.isTv ? _TvRoot(lowPower: widget.device.isLowPower, child: child!) : child!,
+            ),
           ),
           home: _needsChildName
               ? FirstLaunchFlow(onFinished: () => setState(() => _needsChildName = false))
@@ -174,6 +192,8 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
 
   static ThemeData _theme(Brightness brightness) => ThemeData(
         brightness: brightness,
+        // Older Android: the bundled colour emoji, so no emoji shows as an empty box.
+        fontFamilyFallback: EmojiFont.fallback,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF7A5AF8), brightness: brightness),
         useMaterial3: true,
         pageTransitionsTheme: const PageTransitionsTheme(builders: {
@@ -181,4 +201,72 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         }),
       );
+}
+
+/// What a TV needs around the whole app:
+/// - A TV gives apps a short 960 × 540 screen; the app's screens were made for tall phones and got
+///   cut off. On a TV the app is laid out on a 1280 × 720 canvas and scaled to fit, so every screen
+///   has a third more room (cards and buttons fit) and still fills the TV.
+/// - Some TVs crop the picture's edges, so the safe area grows to Google's 5% TV margins;
+///   the app's own SafeAreas then keep buttons and text in view while backgrounds fill the screen.
+/// - On older, slower TVs the app's existing Reduce Motion look is used (no moving backgrounds).
+/// - A new screen starts with nothing chosen, so the first remote press chooses its first button
+///   (instead of doing nothing or only scrolling).
+class _TvRoot extends StatelessWidget {
+  const _TvRoot({required this.child, this.lowPower = false});
+  final Widget child;
+  final bool lowPower;
+
+  /// The height the app is laid out for on a TV.
+  static const _canvasHeight = 720.0;
+
+  static final _remoteKeys = {
+    LogicalKeyboardKey.arrowUp,
+    LogicalKeyboardKey.arrowDown,
+    LogicalKeyboardKey.arrowLeft,
+    LogicalKeyboardKey.arrowRight,
+    LogicalKeyboardKey.select,
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.gameButtonA,
+  };
+
+  /// Reached only when no button on the screen has focus (the key bubbled up to here).
+  static KeyEventResult _chooseFirstButton(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent || !_remoteKeys.contains(event.logicalKey)) return KeyEventResult.ignored;
+    final focused = FocusManager.instance.primaryFocus;
+    if (focused != null && focused is! FocusScopeNode) return KeyEventResult.ignored;
+    final scope = focused as FocusScopeNode? ?? FocusManager.instance.rootScope;
+    return scope.nextFocus() ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
+
+  static EdgeInsets _atLeast(EdgeInsets e, EdgeInsets margins) => EdgeInsets.fromLTRB(
+        e.left < margins.left ? margins.left : e.left,
+        e.top < margins.top ? margins.top : e.top,
+        e.right < margins.right ? margins.right : e.right,
+        e.bottom < margins.bottom ? margins.bottom : e.bottom,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final scale = media.size.height > _canvasHeight ? 1.0 : media.size.height / _canvasHeight;
+    final canvas = media.size / scale;
+    final margins = EdgeInsets.symmetric(horizontal: canvas.width * 0.05, vertical: canvas.height * 0.05);
+    final data = media.copyWith(
+      size: canvas,
+      padding: _atLeast(media.padding / scale, margins),
+      viewPadding: _atLeast(media.viewPadding / scale, margins),
+      disableAnimations: media.disableAnimations || lowPower,
+    );
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _chooseFirstButton,
+      child: FittedBox(
+        fit: BoxFit.fill,
+        alignment: Alignment.topLeft,
+        child: SizedBox.fromSize(size: canvas, child: MediaQuery(data: data, child: child)),
+      ),
+    );
+  }
 }

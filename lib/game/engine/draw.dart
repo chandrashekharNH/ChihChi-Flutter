@@ -3,6 +3,11 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 
+import '../../core/ui/emoji_font.dart';
+
+// Read after start-up, once EmojiFont is configured.
+final _drawFonts = ['SF Pro Rounded', 'Nunito', 'Roboto', ...EmojiFont.fallback];
+
 /// Drawing helpers for scenes: emoji and text drawn centred on a point, with a small cache so the
 /// same label isn't laid out again every frame.
 class Draw {
@@ -24,7 +29,7 @@ class Draw {
           color: color,
           fontWeight: weight,
           height: 1.0,
-          fontFamilyFallback: const ['SF Pro Rounded', 'Nunito', 'Roboto'],
+          fontFamilyFallback: _drawFonts,
         ),
       ),
       textDirection: TextDirection.ltr,

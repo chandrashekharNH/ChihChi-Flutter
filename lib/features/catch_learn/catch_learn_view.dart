@@ -19,6 +19,8 @@ import '../common/wrong_catch_card.dart';
 import '../settings/language_switch_button.dart';
 import 'catch_learn_view_model.dart';
 import 'catch_letter_intro_view.dart';
+import '../../core/tv/tv_tappable.dart';
+import '../../core/tv/tv_game_keys.dart';
 
 /// Catch Letter: catch the bubble with the letter (or colour, shape, object) asked for.
 class CatchLearnView extends StatefulWidget {
@@ -100,6 +102,18 @@ class _CatchLearnViewState extends State<CatchLearnView> {
 
   void _tap() => _appState.audioService.playEffect(SoundEffect.buttonTap);
 
+  void _pause(CatchLearnViewModel vm) {
+    _tap();
+    vm.pauseGame();
+    setState(() => _showPause = true);
+  }
+
+  void _resume(CatchLearnViewModel vm) {
+    _tap();
+    setState(() => _showPause = false);
+    vm.resumeGame();
+  }
+
   @override
   Widget build(BuildContext context) {
     final vm = _vm;
@@ -126,7 +140,11 @@ class _CatchLearnViewState extends State<CatchLearnView> {
     final language = _appState.language;
     final limit = vm.levelConfig.timeLimit;
     final state = vm.gameState;
-    return PlayerBuddyOverlay(
+    return TvGameKeys(
+      isPaused: state is GamePaused && _showPause,
+      onPause: state is GamePlaying ? () => _pause(vm) : null,
+      onResume: () => _resume(vm),
+      child: PlayerBuddyOverlay(
       correct: vm.correctAnswers,
       mistakes: vm.questionsAnswered - vm.correctAnswers,
       isComplete: vm.isLevelCompleted,
@@ -155,18 +173,14 @@ class _CatchLearnViewState extends State<CatchLearnView> {
           PauseOverlay(
             language: language,
             color: _appState.theme.primaryColor,
-            onResume: () {
-              _tap();
-              setState(() => _showPause = false);
-              vm.resumeGame();
-            },
+            onResume: () => _resume(vm),
             onExit: () {
               _tap();
               Navigator.of(context).pop();
             },
           ),
       ]),
-    );
+    ));
   }
 
   Widget _hud(CatchLearnViewModel vm, AppLanguage language, double? limit) {
@@ -175,12 +189,8 @@ class _CatchLearnViewState extends State<CatchLearnView> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         child: Row(children: [
-          GestureDetector(
-            onTap: () {
-              _tap();
-              vm.pauseGame();
-              setState(() => _showPause = true);
-            },
+          TvTappable(
+            onTap: () => _pause(vm),
             child: const Icon(Icons.pause_circle_filled, size: 32, color: Colors.white, shadows: [Shadow(blurRadius: 2)]),
           ),
           const SizedBox(width: 12),

@@ -151,6 +151,109 @@ void main() {
     });
   });
 
+  group('Turbo Race contact', () {
+    /// Race 1 under way, with every rival parked far behind except the ones a test places.
+    TurboRaceSimulation open() {
+      final sim = TurboRaceSimulation(TurboRaceCatalog.race(1)!, _Fixed(0.99))..start();
+      sim.elapsed = 10;
+      for (final c in sim.cars.skip(1)) {
+        c.progress = -500;
+        c.laneTimer = 99;
+      }
+      return sim;
+    }
+
+    void place(TurboCar car, double progress, double lateral, double speed, {double lateralVelocity = 0}) {
+      car
+        ..progress = progress
+        ..lateral = lateral
+        ..speed = speed
+        ..lateralVelocity = lateralVelocity;
+    }
+
+    test('a car coming in from the side bounces both cars apart', () {
+      final sim = open();
+      place(sim.player, 100, 0, 20);
+      place(sim.cars[1], 100, 2.0, 20, lateralVelocity: -4);
+      sim.cars[1].targetLane = 2;
+      final bumps = sim.step(1 / 60, 0, true).whereType<Bump>().toList();
+      expect(bumps, hasLength(1));
+      expect(bumps.single.side, 1);
+      expect(sim.player.lateralVelocity, lessThan(0));
+      expect(sim.cars[1].lateralVelocity, greaterThan(0));
+      for (var i = 0; i < 20; i++) {
+        sim.step(1 / 60, 0, true);
+      }
+      expect((sim.cars[1].lateral - sim.player.lateral).abs(), greaterThanOrEqualTo(TurboRaceSimulation.carWidth));
+    });
+
+    test('running into the back of a car slows you and shoves it on, harder hits count more', () {
+      double strengthAt(double closing) {
+        final sim = open();
+        place(sim.player, 100, 0, 15 + closing);
+        place(sim.cars[1], 103.6, 0, 15);
+        sim.cars[1].targetLane = 1;
+        final bump = sim.step(1 / 60, 0, true).whereType<Bump>().single;
+        expect(bump.side, 0);
+        expect(sim.player.speed, lessThan(15 + closing));
+        expect(sim.cars[1].speed, greaterThan(15));
+        expect(sim.cars[1].progress - sim.player.progress, greaterThanOrEqualTo(TurboRaceSimulation.carLength - 0.01));
+        return bump.strength;
+      }
+
+      expect(strengthAt(8), greaterThan(strengthAt(2)));
+    });
+
+    test('steering hard into the wall knocks the car back with a wall hit', () {
+      final sim = open();
+      place(sim.player, 100, 5, 20);
+      final hits = <WallHit>[];
+      for (var i = 0; i < 60; i++) {
+        hits.addAll(sim.step(1 / 60, 1, true).whereType<WallHit>());
+      }
+      expect(hits, isNotEmpty);
+      expect(hits.first.side, 1);
+      expect(sim.player.lateral, lessThanOrEqualTo(TurboTrack.halfWidth + 1.0));
+    });
+
+    test('cars never drive through each other in a whole rough race', () {
+      final sim = TurboRaceSimulation(TurboRaceCatalog.race(3)!, _Seeded(7))..start();
+      var worst = 0.0;
+      for (var tick = 0; tick < 60 * 60 * 4 && sim.isRunning; tick++) {
+        // Steer at the nearest rival to cause as many knocks as possible.
+        final near = sim.cars.skip(1).reduce((a, b) => (a.progress - sim.player.progress).abs() < (b.progress - sim.player.progress).abs() ? a : b);
+        sim.step(1 / 30, ((near.lateral - sim.player.lateral) / 2).clamp(-1.0, 1.0), true);
+        for (var a = 0; a < sim.cars.length; a++) {
+          for (var b = a + 1; b < sim.cars.length; b++) {
+            final along = TurboRaceSimulation.carLength - (sim.cars[a].progress - sim.cars[b].progress).abs();
+            final across = TurboRaceSimulation.carWidth - (sim.cars[a].lateral - sim.cars[b].lateral).abs();
+            if (along > 0 && across > 0) worst = math.max(worst, math.min(along, across));
+          }
+        }
+      }
+      expect(worst, lessThan(0.5));
+    });
+
+    test('remote steering (on/off) turns the car in smoothly', () {
+      final sim = open();
+      place(sim.player, 100, 0, 20);
+      sim.step(1 / 60, 1, true);
+      expect(sim.steerInput, lessThan(0.5));
+      for (var i = 0; i < 18; i++) {
+        sim.step(1 / 60, 1, true);
+      }
+      expect(sim.steerInput, greaterThan(0.95));
+    });
+
+    test('a star is collected even when a slow frame jumps right past it', () {
+      final sim = open();
+      final star = sim.pickups.first;
+      place(sim.player, star.progress - 3, star.lateral, 90);
+      final events = sim.step(1 / 20, 0, true);
+      expect(events.whereType<StarCollected>(), isNotEmpty);
+    });
+  });
+
   // Simulated drivers race every built race, so the balance stays honest: doing nothing loses,
   // just holding is a mid-pack finish, and good driving with learning wins.
   group('Turbo Race balance', () {

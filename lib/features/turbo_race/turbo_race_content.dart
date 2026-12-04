@@ -293,10 +293,13 @@ class TurboRaceCatalog {
 
 /// ChihChi and friends. Index 0 is always the player.
 class TurboRacer {
-  const TurboRacer(this.face, this._name, this.paint);
+  const TurboRacer(this.face, this._name, this.paint, this.accent);
   final String face;
   final String _name;
+
+  /// The car's main colour, and its second livery colour (wings, stripes, sidepods).
   final Color paint;
+  final Color accent;
 
   String name(AppLanguage language) => L(_name).resolve(language);
 
@@ -304,11 +307,11 @@ class TurboRacer {
   static TurboRacer forCar(int index) => all[index % all.length];
 
   static final all = [
-    TurboRacer('🐼', 'ChihChi', rgb(1.0, 0.36, 0.2)),
-    TurboRacer('🐱', 'Mimi', rgb(0.95, 0.4, 0.75)),
-    TurboRacer('🐶', 'Bruno', rgb(0.2, 0.5, 0.95)),
-    TurboRacer('🐰', 'Coco', rgb(0.98, 0.8, 0.15)),
-    TurboRacer('🦊', 'Foxy', rgb(0.95, 0.55, 0.1)),
-    TurboRacer('🐥', 'Pip', rgb(0.3, 0.8, 0.45)),
+    TurboRacer('🐼', 'ChihChi', rgb(1.0, 0.3, 0.18), rgb(1.0, 0.84, 0.1)),
+    TurboRacer('🐱', 'Mimi', rgb(0.98, 0.36, 0.72), rgb(0.55, 0.32, 0.98)),
+    TurboRacer('🐶', 'Bruno', rgb(0.16, 0.46, 1.0), rgb(0.2, 0.92, 1.0)),
+    TurboRacer('🐰', 'Coco', rgb(1.0, 0.82, 0.1), rgb(0.16, 0.18, 0.26)),
+    TurboRacer('🦊', 'Foxy', rgb(1.0, 0.52, 0.06), rgb(0.05, 0.72, 0.68)),
+    TurboRacer('🐥', 'Pip', rgb(0.22, 0.84, 0.42), rgb(0.98, 0.98, 1.0)),
   ];
 }

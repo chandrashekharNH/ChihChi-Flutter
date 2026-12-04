@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../core/device_profile.dart';
 import '../../core/ui/kid_text.dart';
 import '../../domain/models/game_type.dart';
 import '../../domain/models/home_game.dart';
@@ -28,6 +29,7 @@ import '../rewards/rewards_view.dart';
 import '../settings/language_switch_button.dart';
 import '../settings/settings_view.dart';
 import 'home_game_text.dart';
+import '../../core/tv/tv_tappable.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
@@ -179,7 +181,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
           Semantics(
             button: true,
             label: UIText.settings.resolve(language),
-            child: GestureDetector(
+            child: TvTappable(
               onTap: () {
                 _tap();
                 _push(const SettingsView());
@@ -203,7 +205,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
           Semantics(
             button: true,
             label: CharacterText.myCharacter.resolve(language),
-            child: GestureDetector(
+            child: TvTappable(
               onTap: () {
                 _tap();
                 openCharacterStudio(context);
@@ -227,7 +229,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
                 style: const TextStyle(fontSize: 70, shadows: [Shadow(color: Color(0x26000000), blurRadius: 4, offset: Offset(0, 4))])),
           ),
           const SizedBox(height: 8),
-          GestureDetector(
+          TvTappable(
             onTap: () {
               _tap();
               openCharacterStudio(context);
@@ -318,7 +320,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Semantics(
         button: true,
-        child: GestureDetector(
+        child: TvTappable(
           onTap: () {
             _tap();
             _push(const RewardsView());
@@ -346,7 +348,9 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
   }
 
   Widget _gameCards(AppState appState) {
-    final games = HomeGame.values;
+    // No World Explorer (AR) card on a TV: it needs a camera the child can point.
+    final supportsCamera = DeviceProfile.of(context).supportsCamera;
+    final games = [for (final g in HomeGame.values) if (supportsCamera || g != HomeGame.arHunt) g];
     final paired = games.length - games.length % 2;
     final rows = <Widget>[];
     for (var i = 0; i < paired; i += 2) {
@@ -361,8 +365,15 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
         ),
       ));
     }
-    // An odd last game gets a full-width tile instead of leaving a gap.
-    if (paired < games.length) rows.add(_gameTile(games.last, paired, appState));
+    // An odd last game (on a TV, where World Explorer is hidden) gets a tile the same size as the
+    // others, centred under them.
+    if (paired < games.length) {
+      rows.add(Row(children: [
+        const Spacer(),
+        Expanded(flex: 2, child: _gameTile(games.last, paired, appState)),
+        const Spacer(),
+      ]));
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -379,7 +390,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
       button: true,
       label: '${game.title(language)}. ${game.subtitle(language)}',
       excludeSemantics: true,
-      child: GestureDetector(
+      child: TvTappable(
         onTap: () => _openGame(game),
         child: AnimatedOpacity(
           opacity: (_cardScale[game] ?? 1) < 1 ? 0.75 : 1,
@@ -433,7 +444,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
     Widget action(String emoji, String title, Widget page) => Expanded(
           child: Semantics(
             button: true,
-            child: GestureDetector(
+            child: TvTappable(
               onTap: () {
                 _tap();
                 _push(page);

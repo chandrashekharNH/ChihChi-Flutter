@@ -252,6 +252,19 @@ class AlphabetCatchScene extends GameScene {
   }
 
   @override
+  bool get usesRemote => true;
+
+  @override
+  List<RemoteTarget> remoteTargets() {
+    if (!_interaction || _caughtThisRound) return const [];
+    final screen = Offset.zero & size;
+    return [
+      for (final b in _bubbles)
+        if (b.isActive && screen.contains(b.position)) RemoteTarget(b, b.position, b.radius),
+    ];
+  }
+
+  @override
   void tapDown(Offset position) {
     if (!_interaction || _caughtThisRound || isPaused) return;
     // The top-most bubble under the finger (barriers are see-through to taps).

@@ -9,6 +9,7 @@ import '../../core/localization/localized.dart';
 import '../../core/ui/kid_text.dart';
 import '../../core/ui/palette.dart';
 import '../../domain/models/game_engagement.dart';
+import '../../core/tv/tv_tappable.dart';
 
 /// Shows a game's streak and power-ups at the side of the screen: a flame while the child is on
 /// fire, a snowflake button when a slow-motion has been earned, a frosty tint while it runs, and a
@@ -101,7 +102,7 @@ class _PlayBoostHUDState extends State<PlayBoostHUD> with SingleTickerProviderSt
               Semantics(
                 button: true,
                 label: L('Slow motion').resolve(language),
-                child: GestureDetector(
+                child: TvTappable(
                   onTap: widget.onSlowMotion,
                   child: FadeTransition(
                     opacity: Tween(begin: 1.0, end: 0.7).animate(_pulse),
