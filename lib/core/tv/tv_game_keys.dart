@@ -6,7 +6,8 @@ import '../device_profile.dart';
 /// Remote and controller buttons for a game screen.
 ///
 /// On a TV, Back (or B) pauses a running game and resumes a paused one, the way TV games behave;
-/// Menu / Start / Play-Pause does the same. Phones keep their own Back behaviour untouched.
+/// Menu / Start / Play-Pause does the same. Phones keep their own Back behaviour untouched, but a
+/// keyboard's Esc (Chromebooks, tablets with a keyboard) pauses and resumes there too.
 /// [buttons] adds controller shortcuts (e.g. Y = rotate) on every device that has a controller.
 class TvGameKeys extends StatelessWidget {
   const TvGameKeys({
@@ -34,13 +35,12 @@ class TvGameKeys extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isTv = DeviceProfile.of(context).isTv;
-    if (!isTv && buttons.isEmpty) return child;
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
       onKeyEvent: (node, event) {
         final key = event.logicalKey;
-        final pauseKey = isTv && (_backKeys.contains(key) || _menuKeys.contains(key));
+        final pauseKey = key == LogicalKeyboardKey.escape || isTv && (_backKeys.contains(key) || _menuKeys.contains(key));
         if (event is! KeyDownEvent) {
           // Swallow the matching key-up/repeat too, so it never reaches the system as a Back.
           return pauseKey && (isPaused ? onResume : onPause) != null ? KeyEventResult.handled : KeyEventResult.ignored;

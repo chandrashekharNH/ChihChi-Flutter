@@ -78,7 +78,8 @@ void main() {
   });
 
   group('TvGameKeys', () {
-    Future<(int, int)> pressBack(WidgetTester tester, {required bool isTv, required bool paused}) async {
+    Future<(int, int)> pressBack(WidgetTester tester,
+        {required bool isTv, required bool paused, LogicalKeyboardKey key = LogicalKeyboardKey.escape}) async {
       var pauses = 0, resumes = 0;
       await tester.pumpWidget(Provider<DeviceProfile>.value(
         value: DeviceProfile(isTv: isTv),
@@ -93,7 +94,7 @@ void main() {
       ));
       await tester.pump();
       // Escape takes the same path as the remote's Back (which the test keyboard can't simulate).
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.sendKeyEvent(key);
       return (pauses, resumes);
     }
 
@@ -105,8 +106,13 @@ void main() {
       expect(await pressBack(tester, isTv: true, paused: true), (0, 1));
     });
 
-    testWidgets('on a phone, Back is left alone', (tester) async {
-      expect(await pressBack(tester, isTv: false, paused: false), (0, 0));
+    testWidgets('on a phone, Back (here a controller B) is left alone', (tester) async {
+      expect(await pressBack(tester, isTv: false, paused: false, key: LogicalKeyboardKey.gameButtonB), (0, 0));
+    });
+
+    testWidgets("a keyboard's Esc pauses and resumes on any device (Chromebooks)", (tester) async {
+      expect(await pressBack(tester, isTv: false, paused: false), (1, 0));
+      expect(await pressBack(tester, isTv: false, paused: true), (0, 1));
     });
 
     testWidgets('controller shortcuts work on any device', (tester) async {

@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import 'core/app_state.dart';
 import 'core/device_profile.dart';
 import 'core/ui/emoji_font.dart';
+import 'core/ui/escape_goes_back.dart';
 import 'core/tv/tv_directional_focus.dart';
 import 'core/tv/tv_root.dart';
 import 'core/localization/localized.dart';
@@ -187,7 +188,7 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
               value: SystemUiOverlayStyle.light,
               child: widget.device.isTv
                   ? TvRoot(lowPower: widget.device.isLowPower, onBack: _webTvBack, child: child!)
-                  : child!,
+                  : EscapeGoesBack(navigatorKey: _navigator, child: child!),
             ),
           ),
           home: _needsChildName
