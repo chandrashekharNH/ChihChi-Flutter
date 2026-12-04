@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../../domain/models/app_language.dart';
 import '../../domain/models/reward_type.dart';
@@ -184,6 +185,19 @@ class TurboRaceViewModel extends ChangeNotifier {
     _changed();
   }
 
+  /// A knock the child can feel on a phone or tablet, as strong as the hit (the Vibration setting
+  /// turns it off; TVs have nothing to vibrate).
+  void _knock(double strength) {
+    if (!_audio.hapticsEnabled) return;
+    if (strength >= 0.6) {
+      HapticFeedback.heavyImpact();
+    } else if (strength >= 0.3) {
+      HapticFeedback.mediumImpact();
+    } else {
+      HapticFeedback.lightImpact();
+    }
+  }
+
   // Input
 
   /// A finger went down (drive) or lifted (coast).
@@ -335,6 +349,7 @@ class TurboRaceViewModel extends ChangeNotifier {
         }
       case Bump(:final strength, :final side):
         scene.bump(strength, side);
+        _knock(strength);
         // A brush only sparks; a real knock crunches and says "Oops!".
         if (strength >= 0.3) {
           _play(FunSound.crunch);
@@ -342,6 +357,7 @@ class TurboRaceViewModel extends ChangeNotifier {
         }
       case WallHit(:final strength, :final side):
         scene.bump(strength, side);
+        _knock(strength);
         _play(FunSound.crunch);
         _scrapeWait = 1.2;
       case RivalOops(:final car):

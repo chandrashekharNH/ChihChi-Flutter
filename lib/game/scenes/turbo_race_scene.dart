@@ -1022,8 +1022,12 @@ class TurboRaceScene extends GameScene {
     for (final i in order) {
       final at = base + r * offsets[i];
       final h = grow;
+      // The sign hangs at the camera's height: once ChihChi's car is through (the camera is a few
+      // metres behind it), fade the whole arch so it never fills the screen.
+      final passing = ((_cam(at).z - 2) / 5).clamp(0.0, 1.0);
+      if (passing <= 0) continue;
       for (final x in const [-1.9, 1.9]) {
-        _box(canvas, at + r * x, f, 0.28, 4.6 * h, 0.28, pole, opacity: fade);
+        _box(canvas, at + r * x, f, 0.28, 4.6 * h, 0.28, pole, opacity: fade * passing);
       }
       // Curtain: green for the right choice, red for the wrong one picked.
       var curtain = const Color(0x29FFFFFF);
@@ -1043,7 +1047,7 @@ class TurboRaceScene extends GameScene {
       final pop = gate.resolved && i == gate.challenge.correctIndex && gate.resolvedAge < 0.35
           ? 1 + 0.25 * math.sin(gate.resolvedAge / 0.35 * math.pi)
           : 1.0;
-      _panel(canvas, at, f, gate.challenge.options[i].face, h * pop, fade);
+      _panel(canvas, at, f, gate.challenge.options[i].face, h * pop, fade * passing);
     }
   }
 
