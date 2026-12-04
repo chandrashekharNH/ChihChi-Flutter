@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../core/device_profile.dart';
 import '../../core/localization/localized.dart';
+import '../../core/tv/tv_tappable.dart';
 import '../../core/ui/kid_text.dart';
 import '../../domain/models/ui_text.dart';
 import '../../domain/models/world_theme.dart';
@@ -72,13 +74,21 @@ class SettingsView extends StatelessWidget {
           ]),
         );
 
-    Widget toggle(String label, bool value, ValueChanged<bool> onChanged) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(children: [
-            Expanded(child: Text(label, style: kid(16, weight: FontWeight.w500, color: Colors.black87))),
-            Switch.adaptive(value: value, activeTrackColor: theme.primaryColor, onChanged: onChanged),
-          ]),
-        );
+    // On a TV the whole row is one remote stop (OK flips the switch) so it gets the focus ring.
+    final isTv = DeviceProfile.of(context).isTv;
+    Widget toggle(String label, bool value, ValueChanged<bool> onChanged) {
+      final row = Row(children: [
+        Expanded(child: Text(label, style: kid(16, weight: FontWeight.w500, color: Colors.black87))),
+        ExcludeFocus(
+          excluding: isTv,
+          child: Switch.adaptive(value: value, activeTrackColor: theme.primaryColor, onChanged: onChanged),
+        ),
+      ]);
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: isTv ? _RowButton(onTap: () => onChanged(!value), child: row) : row,
+      );
+    }
 
     Widget audioSection() => SettingsCard(
           title: UIText.audio.resolve(language),
@@ -161,8 +171,7 @@ class _Row extends StatelessWidget {
       button: true,
       selected: selected,
       enabled: enabled,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+      child: _RowButton(
         onTap: enabled ? onTap : null,
         child: Container(
           padding: const EdgeInsets.all(12),
@@ -203,4 +212,31 @@ class _Row extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The rows' InkWell, plus the TV focus ring while a remote or keyboard is choosing.
+class _RowButton extends StatefulWidget {
+  const _RowButton({required this.onTap, required this.child});
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  State<_RowButton> createState() => _RowButtonState();
+}
+
+class _RowButtonState extends State<_RowButton> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: widget.onTap,
+        onFocusChange: (focused) => setState(() => _focused = focused),
+        child: TvFocusRing(
+          visible: _focused && FocusManager.instance.highlightMode == FocusHighlightMode.traditional,
+          radius: 12,
+          grows: false,
+          child: widget.child,
+        ),
+      );
 }

@@ -99,10 +99,13 @@ class _TvTappableState extends State<TvTappable> {
 
 /// The glow and ring around whatever the remote has chosen. Takes no space of its own.
 class TvFocusRing extends StatelessWidget {
-  const TvFocusRing({super.key, required this.visible, this.radius = 22, required this.child});
+  const TvFocusRing({super.key, required this.visible, this.radius = 22, this.grows = true, required this.child});
 
   final bool visible;
   final double radius;
+
+  /// Grows a little while chosen. Off for full-width list rows, which would spill past their card.
+  final bool grows;
   final Widget child;
 
   static const ringColor = Color(0xFFFFD54F);
@@ -111,7 +114,7 @@ class TvFocusRing extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = BorderRadius.circular(radius);
     return AnimatedScale(
-      scale: visible ? 1.06 : 1,
+      scale: visible && grows ? 1.06 : 1,
       duration: const Duration(milliseconds: 140),
       curve: Curves.easeOut,
       child: DecoratedBox(

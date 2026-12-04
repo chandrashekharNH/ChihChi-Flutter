@@ -12,6 +12,7 @@ import 'core/app_state.dart';
 import 'core/device_profile.dart';
 import 'core/ui/emoji_font.dart';
 import 'core/tv/tv_directional_focus.dart';
+import 'core/tv/tv_root.dart';
 import 'core/localization/localized.dart';
 import 'core/store/entitlement_manager.dart';
 import 'core/store/free_uses.dart';
@@ -31,7 +32,7 @@ import 'services/update/app_update_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  ParentPlatformText.configure(android: AppPlatform.isAndroid);
+  ParentPlatformText.configure(android: AppPlatform.isAndroid, web: AppPlatform.isWeb);
   PlayerCharacterStore.defaultRenderer = CharacterPortrait.render;
   await Future.wait([
     AppTextCatalog.load(),
@@ -163,8 +164,8 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
           navigatorKey: _navigator,
           title: 'ChihChi',
           debugShowCheckedModeBanner: false,
-          theme: _theme(Brightness.light),
-          darkTheme: _theme(Brightness.dark),
+          theme: _theme(Brightness.light, tv: widget.device.isTv),
+          darkTheme: _theme(Brightness.dark, tv: widget.device.isTv),
           locale: Locale(appState.language.code),
           supportedLocales: [for (final l in AppLanguage.values) Locale(l.code)],
           localizationsDelegates: const [
@@ -184,7 +185,7 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
             child: AnnotatedRegion<SystemUiOverlayStyle>(
               value: SystemUiOverlayStyle.light,
               child: widget.device.isTv
-                  ? _TvRoot(lowPower: widget.device.isLowPower, onBack: _webTvBack, child: child!)
+                  ? TvRoot(lowPower: widget.device.isLowPower, onBack: _webTvBack, child: child!)
                   : child!,
             ),
           ),
@@ -220,8 +221,30 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
         }
       : null;
 
-  static ThemeData _theme(Brightness brightness) => ThemeData(
+  /// On a TV, rows, list items and switches that the remote reaches (Settings, Parent Zone) light up
+  /// in the same yellow as the app's focus ring; Material's own faint grey can't be seen from the sofa.
+  static const _tvFocus = Color(0x88FFD54F);
+
+  /// On a TV, Material's own buttons (back arrows, Close, Exit Parent Zone, Try Again) show the remote's choice
+  /// like the app's own buttons do: a yellow fill and a white ring. Other states keep the defaults.
+  static final _tvButtonStyle = ButtonStyle(
+    overlayColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.focused) ? _tvFocus : null),
+    side: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.focused) ? const BorderSide(color: Colors.white, width: 3) : null),
+  );
+
+  static ThemeData _theme(Brightness brightness, {bool tv = false}) => ThemeData(
         brightness: brightness,
+        focusColor: tv ? _tvFocus : null,
+        switchTheme: tv
+            ? SwitchThemeData(
+                overlayColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.focused) ? _tvFocus : null))
+            : null,
+        iconButtonTheme: tv ? IconButtonThemeData(style: _tvButtonStyle) : null,
+        textButtonTheme: tv ? TextButtonThemeData(style: _tvButtonStyle) : null,
+        outlinedButtonTheme: tv ? OutlinedButtonThemeData(style: _tvButtonStyle) : null,
+        filledButtonTheme: tv ? FilledButtonThemeData(style: _tvButtonStyle) : null,
+        elevatedButtonTheme: tv ? ElevatedButtonThemeData(style: _tvButtonStyle) : null,
         // Older Android: the bundled colour emoji, so no emoji shows as an empty box.
         fontFamilyFallback: EmojiFont.fallback,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF7A5AF8), brightness: brightness),
@@ -231,83 +254,4 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         }),
       );
-}
-
-/// What a TV needs around the whole app:
-/// - A TV gives apps a short 960 × 540 screen; the app's screens were made for tall phones and got
-///   cut off. On a TV the app is laid out on a 1280 × 720 canvas and scaled to fit, so every screen
-///   has a third more room (cards and buttons fit) and still fills the TV.
-/// - Some TVs crop the picture's edges, so the safe area grows to Google's 5% TV margins;
-///   the app's own SafeAreas then keep buttons and text in view while backgrounds fill the screen.
-/// - On older, slower TVs the app's existing Reduce Motion look is used (no moving backgrounds).
-/// - A new screen starts with nothing chosen, so the first remote press chooses its first button
-///   (instead of doing nothing or only scrolling).
-class _TvRoot extends StatelessWidget {
-  const _TvRoot({required this.child, this.lowPower = false, this.onBack});
-  final Widget child;
-  final bool lowPower;
-
-  /// Back that reached the top unused (web app only; see `_webTvBack`).
-  final void Function()? onBack;
-
-  static final _backKeys = {LogicalKeyboardKey.escape, LogicalKeyboardKey.goBack, LogicalKeyboardKey.browserBack};
-
-  /// The height the app is laid out for on a TV.
-  static const _canvasHeight = 720.0;
-
-  static final _remoteKeys = {
-    LogicalKeyboardKey.arrowUp,
-    LogicalKeyboardKey.arrowDown,
-    LogicalKeyboardKey.arrowLeft,
-    LogicalKeyboardKey.arrowRight,
-    LogicalKeyboardKey.select,
-    LogicalKeyboardKey.enter,
-    LogicalKeyboardKey.gameButtonA,
-  };
-
-  /// Reached only when no button on the screen has focus (the key bubbled up to here).
-  static KeyEventResult _chooseFirstButton(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent || !_remoteKeys.contains(event.logicalKey)) return KeyEventResult.ignored;
-    final focused = FocusManager.instance.primaryFocus;
-    if (focused != null && focused is! FocusScopeNode) return KeyEventResult.ignored;
-    final scope = focused as FocusScopeNode? ?? FocusManager.instance.rootScope;
-    return scope.nextFocus() ? KeyEventResult.handled : KeyEventResult.ignored;
-  }
-
-  static EdgeInsets _atLeast(EdgeInsets e, EdgeInsets margins) => EdgeInsets.fromLTRB(
-        e.left < margins.left ? margins.left : e.left,
-        e.top < margins.top ? margins.top : e.top,
-        e.right < margins.right ? margins.right : e.right,
-        e.bottom < margins.bottom ? margins.bottom : e.bottom,
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final scale = media.size.height > _canvasHeight ? 1.0 : media.size.height / _canvasHeight;
-    final canvas = media.size / scale;
-    final margins = EdgeInsets.symmetric(horizontal: canvas.width * 0.05, vertical: canvas.height * 0.05);
-    final data = media.copyWith(
-      size: canvas,
-      padding: _atLeast(media.padding / scale, margins),
-      viewPadding: _atLeast(media.viewPadding / scale, margins),
-      disableAnimations: media.disableAnimations || lowPower,
-    );
-    return Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      onKeyEvent: (node, event) {
-        if (onBack != null && _backKeys.contains(event.logicalKey)) {
-          if (event is KeyDownEvent) onBack!();
-          return KeyEventResult.handled;
-        }
-        return _chooseFirstButton(node, event);
-      },
-      child: FittedBox(
-        fit: BoxFit.fill,
-        alignment: Alignment.topLeft,
-        child: SizedBox.fromSize(size: canvas, child: MediaQuery(data: data, child: child)),
-      ),
-    );
-  }
 }
