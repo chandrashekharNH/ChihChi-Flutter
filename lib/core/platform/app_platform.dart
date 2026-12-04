@@ -9,4 +9,10 @@ abstract final class AppPlatform {
   static bool get isWeb => host.isWeb;
   static bool get isAndroid => host.isAndroid;
   static bool get isIOS => host.isIOS;
+
+  /// The web app running on a Samsung or LG TV (or opened with `?tv=1` to test on a computer).
+  static bool get isTvBrowser => host.isTvBrowser;
+
+  /// Leaves the web app on a TV, back to the TV's home. Does nothing elsewhere.
+  static void exitApp() => host.exitApp();
 }

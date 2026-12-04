@@ -1,11 +1,11 @@
 {
-    "name": "chihchi",
-    "short_name": "chihchi",
+    "name": "ChihChi",
+    "short_name": "ChihChi",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "ChihChi: learning games for kids.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

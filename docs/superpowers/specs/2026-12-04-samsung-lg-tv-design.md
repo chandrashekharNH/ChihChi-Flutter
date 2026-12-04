@@ -59,6 +59,14 @@ several MB (CJK especially); revisit only if a store's review flags it.
 - Back on the Home screen leaves the app (Samsung `tizen.application...exit()`, LG `webOS.platformBack()`),
   as both stores require.
 
+**Done 2026-12-04 (desktop Chrome, `?tv=1`, Samsung/LG Back sent as key codes 10009/461):**
+TV layout and focus ring; arrows move between buttons and scroll (a browser's default keys would
+scroll only, so the web TV app uses Android TV's key bindings); OK presses; Back goes back a
+screen, pauses a game (Catch Letter → Pause with Resume focused), closes Learn Blaster / a story
+like Android's Back; Back on Home calls `chihchiExitApp` (Tizen `exit()`, LG `webOS.platformBack()`,
+else `window.close()`). Back mapping lives in `web/index.html`. Media keys (Play/Pause) not mapped yet.
+Still needs the real TVs: actual key codes, and that LG's exit needs `webOSTV.js` in the package (step 4).
+
 ### 3. Performance
 - Use the CanvasKit renderer (most TV browsers are too old for the WebAssembly renderer).
 - Measure Turbo Race and the 3D games on both real TVs; turn on light mode automatically for TV

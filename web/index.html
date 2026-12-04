@@ -18,18 +18,18 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="ChihChi: learning games for kids.">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="chihchi">
+  <meta name="apple-mobile-web-app-title" content="ChihChi">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>chihchi</title>
+  <title>ChihChi</title>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
@@ -41,6 +41,32 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script>
+    // Samsung (Tizen) and LG (webOS) TV remotes. Their Back button sends its own key code
+    // (Samsung 10009, LG 461); the app treats Escape as Back, so it is passed on as Escape.
+    (function () {
+      var tvBack = { 10009: true, 461: true };
+      function asEscape(event) {
+        if (!tvBack[event.keyCode]) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        (event.target || document).dispatchEvent(new KeyboardEvent(event.type, {
+          key: 'Escape', code: 'Escape', bubbles: true, cancelable: true
+        }));
+      }
+      window.addEventListener('keydown', asEscape, true);
+      window.addEventListener('keyup', asEscape, true);
+    })();
+
+    // Back on the first screen leaves the app, back to the TV's home (both TV stores require it).
+    window.chihchiExitApp = function () {
+      try {
+        if (window.tizen && tizen.application) return tizen.application.getCurrentApplication().exit();
+        if (window.webOS && webOS.platformBack) return webOS.platformBack();
+      } catch (e) {}
+      window.close();
+    };
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

@@ -160,6 +160,7 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
       ],
       child: Consumer<AppState>(
         builder: (context, appState, _) => MaterialApp(
+          navigatorKey: _navigator,
           title: 'ChihChi',
           debugShowCheckedModeBanner: false,
           theme: _theme(Brightness.light),
@@ -175,11 +176,16 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
           actions: widget.device.isTv
               ? {...WidgetsApp.defaultActions, DirectionalFocusIntent: TvDirectionalFocusAction()}
               : null,
+          // Samsung/LG TVs (web app): a browser's default keys scroll with the arrows and ignore
+          // OK; on a TV they move between buttons and press, as on Android TV.
+          shortcuts: widget.device.isTv && AppPlatform.isWeb ? _webTvShortcuts : null,
           builder: (context, child) => Directionality(
             textDirection: appState.language.isRightToLeft ? TextDirection.rtl : TextDirection.ltr,
             child: AnnotatedRegion<SystemUiOverlayStyle>(
               value: SystemUiOverlayStyle.light,
-              child: widget.device.isTv ? _TvRoot(lowPower: widget.device.isLowPower, child: child!) : child!,
+              child: widget.device.isTv
+                  ? _TvRoot(lowPower: widget.device.isLowPower, onBack: _webTvBack, child: child!)
+                  : child!,
             ),
           ),
           home: _needsChildName
@@ -189,6 +195,30 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
       ),
     );
   }
+
+  final _navigator = GlobalKey<NavigatorState>();
+
+  static final _webTvShortcuts = <ShortcutActivator, Intent>{
+    ...WidgetsApp.defaultShortcuts,
+    const SingleActivator(LogicalKeyboardKey.arrowUp): const DirectionalFocusIntent(TraversalDirection.up),
+    const SingleActivator(LogicalKeyboardKey.arrowDown): const DirectionalFocusIntent(TraversalDirection.down),
+    const SingleActivator(LogicalKeyboardKey.arrowLeft): const DirectionalFocusIntent(TraversalDirection.left),
+    const SingleActivator(LogicalKeyboardKey.arrowRight): const DirectionalFocusIntent(TraversalDirection.right),
+    const SingleActivator(LogicalKeyboardKey.enter): const ActivateIntent(),
+    const SingleActivator(LogicalKeyboardKey.numpadEnter): const ActivateIntent(),
+    const SingleActivator(LogicalKeyboardKey.select): const ActivateIntent(),
+    const SingleActivator(LogicalKeyboardKey.space): const ActivateIntent(),
+  };
+
+  /// Samsung/LG TVs (web app): Back that no screen used goes back a screen, and on the first
+  /// screen leaves the app, as both TV stores require. Android TV gets this from Android itself.
+  void Function()? get _webTvBack => AppPlatform.isWeb
+      ? () async {
+          final navigator = _navigator.currentState;
+          if (navigator == null) return;
+          if (!await navigator.maybePop()) AppPlatform.exitApp();
+        }
+      : null;
 
   static ThemeData _theme(Brightness brightness) => ThemeData(
         brightness: brightness,
@@ -213,9 +243,14 @@ class _ChihChiAppState extends State<ChihChiApp> with WidgetsBindingObserver {
 /// - A new screen starts with nothing chosen, so the first remote press chooses its first button
 ///   (instead of doing nothing or only scrolling).
 class _TvRoot extends StatelessWidget {
-  const _TvRoot({required this.child, this.lowPower = false});
+  const _TvRoot({required this.child, this.lowPower = false, this.onBack});
   final Widget child;
   final bool lowPower;
+
+  /// Back that reached the top unused (web app only; see `_webTvBack`).
+  final void Function()? onBack;
+
+  static final _backKeys = {LogicalKeyboardKey.escape, LogicalKeyboardKey.goBack, LogicalKeyboardKey.browserBack};
 
   /// The height the app is laid out for on a TV.
   static const _canvasHeight = 720.0;
@@ -261,7 +296,13 @@ class _TvRoot extends StatelessWidget {
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
-      onKeyEvent: _chooseFirstButton,
+      onKeyEvent: (node, event) {
+        if (onBack != null && _backKeys.contains(event.logicalKey)) {
+          if (event is KeyDownEvent) onBack!();
+          return KeyEventResult.handled;
+        }
+        return _chooseFirstButton(node, event);
+      },
       child: FittedBox(
         fit: BoxFit.fill,
         alignment: Alignment.topLeft,

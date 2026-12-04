@@ -15,7 +15,7 @@ class DeviceProfile {
 
   static const _channel = MethodChannel('chihchi/device');
 
-  /// Android TV / Google TV (and later other TVs).
+  /// Android TV / Google TV, or the web app on a Samsung or LG TV.
   final bool isTv;
 
   /// An older or smaller TV: the app uses its lighter look (no moving backgrounds or live blur).
@@ -53,8 +53,10 @@ class DeviceProfile {
     }
   }
 
-  /// Asks Android whether this is a TV. Any other platform, or any failure, is a handheld.
+  /// Asks Android (or the web browser) whether this is a TV. Anything else, or any failure, is a handheld.
   static Future<DeviceProfile> load() async {
+    // The web app: a TV when the browser is a Samsung or LG TV's.
+    if (AppPlatform.isWeb) return AppPlatform.isTvBrowser ? const DeviceProfile(isTv: true) : handheld;
     if (!AppPlatform.isAndroid) return handheld;
     try {
       final isTv = await _channel.invokeMethod<bool>('isTv') ?? false;
