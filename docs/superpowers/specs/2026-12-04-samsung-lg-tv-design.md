@@ -42,8 +42,12 @@ Game rules, content, translations and the TV remote UI from the Android TV work 
 
 **Done 2026-12-04:** runs in desktop Chrome: first run (name), Home, saved progress survives a
 reload, Catch Letter route map, story and game. Phones unchanged (tests, Android build).
-Still to check: the app's text font (Roboto) is downloaded by Flutter web at start; bundle it if a
-TV without internet shows no text.
+**Offline (checked 2026-12-04, Google servers blocked):** a normal web build downloads Flutter's
+engine and the Roboto font from Google at start, so a TV without internet would show nothing.
+`tool/build_tv_web.sh` builds with `--no-web-resources-cdn`, which packs both into the app: English
+then works fully offline. Other scripts (Hindi, Arabic, Chinese, …) still fetch their font from
+Google when first shown (boxes without internet; fine online). Bundling all of them would add
+several MB (CJK especially); revisit only if a store's review flags it.
 
 ### 2. TV detection and remote on web
 - `DeviceProfile.isTv` on web: true when the browser is a Samsung (`Tizen`) or LG (`Web0S`) TV, or
