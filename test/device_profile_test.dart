@@ -14,4 +14,19 @@ void main() {
     expect(profile.supportsCamera, isFalse);
     expect(profile.supportsMicrophone, isFalse);
   });
+
+  test('phones, tablets and Android TV offer the purchase', () {
+    expect(DeviceProfile.handheld.supportsPurchase, isTrue);
+    expect(const DeviceProfile(isTv: true).supportsPurchase, isTrue);
+  });
+
+  test('Amazon devices (no Google Play) keep the free levels only', () {
+    const fireTablet = DeviceProfile(isTv: false, isAmazon: true);
+    expect(fireTablet.supportsPurchase, isFalse);
+    expect(fireTablet.supportsCamera, isTrue, reason: 'Fire tablets have cameras; ML Kit is bundled');
+    expect(fireTablet.supportsMicrophone, isTrue);
+    const fireTv = DeviceProfile(isTv: true, isAmazon: true);
+    expect(fireTv.supportsPurchase, isFalse);
+    expect(fireTv.supportsCamera, isFalse);
+  });
 }

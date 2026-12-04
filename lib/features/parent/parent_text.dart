@@ -191,34 +191,45 @@ class ParentPlatformText {
   static bool get _android => _isAndroid;
   static bool _isAndroid = false;
   static bool _isWeb = false;
+  static bool _isAmazon = false;
 
-  /// Set once at start-up from `Platform.isAndroid` and whether this is the web (TV) app.
-  static void configure({required bool android, bool web = false}) {
+  /// Set once at start-up from `Platform.isAndroid`, whether this is the web (TV) app, and whether
+  /// this is an Amazon device (Fire TV / Fire tablet: no Google Play, no purchase).
+  static void configure({required bool android, bool web = false, bool amazon = false}) {
     _isAndroid = android;
     _isWeb = web;
+    _isAmazon = amazon;
   }
 
   static Localized get noInternet => _isWeb
       ? L("Works offline. The internet is only used to fetch the letters (font) for some languages, such as Hindi, Arabic or Chinese, from Google Fonts the first time they are shown. No personal data is sent")
+      : _isAmazon
+      ? L("Works fully offline. No personal data is sent")
       : _android
       ? L("Works fully offline. The internet is only used, when a grown-up chooses, to buy or restore Full Adventure through Google Play. No personal data is sent")
       : ParentText.noInternet;
 
   static Localized voiceMissing(String name) => _isWeb
       ? L("No {0} voice is available on this TV, so {0} cannot be spoken properly. Some TVs can add voices in their own settings (look for Text-to-speech).", args: [name])
+      : _isAmazon
+      ? L("No {0} voice is installed on this device, so {0} cannot be spoken properly. Some devices can add voices in their Settings (look for Text-to-Speech).", args: [name])
       : _android
       ? L("No {0} voice is installed on this phone, so {0} cannot be spoken properly. Install one in the phone's Settings: Text-to-speech output › Speech engine › Install voice data › {0}.", args: [name])
       : ParentText.voiceMissing(name);
 
   static Localized get voiceTip => _isWeb
       ? L("This is the TV's built-in voice, which can sound robotic. Some TVs offer clearer voices in their own settings (look for Text-to-speech). ChihChi uses the best voice available, with no other change needed.")
+      : _isAmazon
+      ? L("This is the device's built-in voice, which can sound robotic. Some devices offer clearer voices in their Settings (look for Text-to-Speech). ChihChi uses the best voice available, with no other change needed.")
       : _android
       ? L("This voice can sound robotic. For a clearer, more natural voice, install a higher-quality voice for this language in the phone's Settings: Text-to-speech output › Speech engine › Install voice data. ChihChi uses the best voice installed, with no other change needed.")
       : ParentText.voiceTip;
 
   static Localized get voiceGood => _isWeb
       ? L('ChihChi is using a natural voice on this TV.')
-      : _android
+      : _isAmazon
+          ? L('ChihChi is using a natural voice on this device.')
+          : _android
           ? L('ChihChi is using a natural voice installed on this phone.')
           : ParentText.voiceGood;
 

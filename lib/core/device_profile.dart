@@ -8,19 +8,28 @@ import 'platform/app_platform.dart';
 /// Read once at start-up; screens ask `supportsCamera` / `supportsMicrophone`, not `isTv`,
 /// so the rules for what a TV can do live here only.
 class DeviceProfile {
-  const DeviceProfile({required this.isTv, this.isLowPower = false});
+  const DeviceProfile({required this.isTv, this.isLowPower = false, this.isAmazon = false});
 
   /// A phone or tablet: every feature.
   static const handheld = DeviceProfile(isTv: false);
 
   static const _channel = MethodChannel('chihchi/device');
 
-  /// Android TV / Google TV, or the web app on a Samsung or LG TV.
+  /// Android TV / Google TV / Fire TV, or the web app on a Samsung or LG TV.
   final bool isTv;
 
   /// An older or smaller TV: the app uses its lighter look (no moving backgrounds or live blur).
   /// Only ever true on a TV.
   final bool isLowPower;
+
+  /// An Amazon device (Fire TV or Fire tablet), or the Amazon Appstore build. These have no Google
+  /// Play, so no Play purchase: free levels only, like the Samsung/LG TV app.
+  final bool isAmazon;
+
+  /// Builds for the Amazon Appstore pass `--dart-define=CHIHCHI_STORE=amazon` (tool/build_amazon.sh),
+  /// so the Amazon version behaves the same on any device it is installed on.
+  static const _store = String.fromEnvironment('CHIHCHI_STORE');
+  static bool get isAmazonBuild => _store == 'amazon';
 
   /// AR Explorer, My Photo Puzzle and "From my photo" need a camera the child can point.
   /// Never in the web app (Samsung/LG TVs).
@@ -29,8 +38,9 @@ class DeviceProfile {
   /// Recording the child's name needs a microphone.
   bool get supportsMicrophone => !isTv && !AppPlatform.isWeb;
 
-  /// The Full Adventure purchase. Not in the web app (Samsung/LG TVs): those get the free levels only.
-  bool get supportsPurchase => !AppPlatform.isWeb;
+  /// The Full Adventure purchase (App Store / Google Play). Not in the web app (Samsung/LG TVs) or on
+  /// Amazon devices: those get the free levels only.
+  bool get supportsPurchase => !AppPlatform.isWeb && !isAmazon;
 
   /// The profile provided at the top of the app; a handheld where none is provided (tests, previews).
   static DeviceProfile of(BuildContext context) {
@@ -58,15 +68,17 @@ class DeviceProfile {
     // The web app: a TV when the browser is a Samsung or LG TV's.
     if (AppPlatform.isWeb) return AppPlatform.isTvBrowser ? const DeviceProfile(isTv: true) : handheld;
     if (!AppPlatform.isAndroid) return handheld;
+    final fallback = isAmazonBuild ? const DeviceProfile(isTv: false, isAmazon: true) : handheld;
     try {
+      final isAmazon = isAmazonBuild || (await _channel.invokeMethod<bool>('isAmazon') ?? false);
       final isTv = await _channel.invokeMethod<bool>('isTv') ?? false;
-      if (!isTv) return handheld;
+      if (!isTv) return DeviceProfile(isTv: false, isAmazon: isAmazon);
       final lowPower = await _channel.invokeMethod<bool>('isLowPower') ?? false;
-      return DeviceProfile(isTv: true, isLowPower: lowPower);
+      return DeviceProfile(isTv: true, isLowPower: lowPower, isAmazon: isAmazon);
     } on PlatformException {
-      return handheld;
+      return fallback;
     } on MissingPluginException {
-      return handheld;
+      return fallback;
     }
   }
 }

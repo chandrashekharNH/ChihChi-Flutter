@@ -44,12 +44,18 @@ class StoreManager extends ChangeNotifier {
     InAppPurchase? store,
     Future<void> Function()? appStoreSync,
     bool? syncsAppStore,
+    bool? hasStore,
     this.settleDelay = const Duration(seconds: 2),
   })  : _storeOverride = store,
+        _hasStore = hasStore ?? !AppPlatform.isWeb,
         _appStoreSync = (syncsAppStore ?? AppPlatform.isIOS) ? (appStoreSync ?? _syncAppStore) : null;
 
   final EntitlementManager entitlements;
   final InAppPurchase? _storeOverride;
+
+  /// False where the device has no App Store / Google Play to buy from: the web app (Samsung/LG
+  /// TVs) and Amazon devices. Those never contact a store and keep the free levels.
+  final bool _hasStore;
 
   /// iOS only: AppStore.sync(), which the Restore button runs first (it may ask for the Apple
   /// Account password), like the Swift app.
@@ -79,8 +85,8 @@ class StoreManager extends ChangeNotifier {
 
   /// Starts listening for purchases and checks what is owned. Call once at launch.
   Future<void> start() async {
-    // The web app (Samsung/LG TVs) has no store: free levels only.
-    if (AppPlatform.isWeb && _storeOverride == null) {
+    // No store here (Samsung/LG TV web app, Amazon devices): free levels only.
+    if (!_hasStore) {
       productStatus = ProductStatus.unavailable;
       entitlements.settleWithoutAnswer();
       notifyListeners();

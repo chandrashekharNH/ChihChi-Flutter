@@ -32,7 +32,6 @@ import 'services/update/app_update_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  ParentPlatformText.configure(android: AppPlatform.isAndroid, web: AppPlatform.isWeb);
   PlayerCharacterStore.defaultRenderer = CharacterPortrait.render;
   await Future.wait([
     AppTextCatalog.load(),
@@ -44,6 +43,7 @@ Future<void> main() async {
   final progress = ProgressService();
   await progress.load();
   final device = await DeviceProfile.load();
+  ParentPlatformText.configure(android: AppPlatform.isAndroid, web: AppPlatform.isWeb, amazon: device.isAmazon);
   EmojiFont.configure(isAndroid: AppPlatform.isAndroid, androidSdk: await DeviceProfile.androidSdk());
   // A TV has no touchscreen: always show which button the remote is on.
   if (device.isTv) FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
@@ -56,7 +56,7 @@ Future<void> main() async {
     appState: appState,
     progress: progress,
     entitlements: entitlements,
-    store: StoreManager(entitlements),
+    store: StoreManager(entitlements, hasStore: device.supportsPurchase),
     freeUses: freeUses,
     device: device,
   ));

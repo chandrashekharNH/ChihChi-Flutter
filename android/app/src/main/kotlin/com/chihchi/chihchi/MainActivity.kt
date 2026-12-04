@@ -26,6 +26,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "chihchi/device").setMethodCallHandler { call, result ->
             when (call.method) {
                 "isTv" -> result.success(isTv())
+                "isAmazon" -> result.success(isAmazon())
                 "isLowPower" -> result.success(isLowPower())
                 "sdkInt" -> result.success(Build.VERSION.SDK_INT)
                 else -> result.notImplemented()
@@ -68,10 +69,40 @@ class MainActivity : FlutterActivity() {
         return memory.totalMem < 3L * 1024 * 1024 * 1024 || Build.VERSION.SDK_INT < Build.VERSION_CODES.P
     }
 
-    /** Android TV / Google TV: the TV UI mode, or a device that declares the leanback feature. */
+    /**
+     * Android TV / Google TV / Fire TV: the TV UI mode, or a device that declares the leanback (or
+     * Fire TV) feature.
+     */
     private fun isTv(): Boolean {
         val uiMode = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
         if (uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) return true
-        return packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        return packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+            packageManager.hasSystemFeature(FIRE_TV_FEATURE)
+    }
+
+    /**
+     * A Fire TV or Fire tablet (made by Amazon, no Google Play), or an install from the Amazon
+     * Appstore. These get the free levels only: there is no Google Play to buy Full Adventure from.
+     */
+    private fun isAmazon(): Boolean {
+        if (Build.MANUFACTURER.equals("Amazon", ignoreCase = true)) return true
+        if (packageManager.hasSystemFeature(FIRE_TV_FEATURE)) return true
+        return installer() == AMAZON_APPSTORE
+    }
+
+    private fun installer(): String? = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            packageManager.getInstallSourceInfo(packageName).installingPackageName
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getInstallerPackageName(packageName)
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    private companion object {
+        const val FIRE_TV_FEATURE = "amazon.hardware.fire_tv"
+        const val AMAZON_APPSTORE = "com.amazon.venezia"
     }
 }

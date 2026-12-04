@@ -95,6 +95,15 @@ void main() {
   });
 
   group('launch', () {
+    test('no store on this device (Amazon, Samsung/LG web app): never asks a store, free levels', () async {
+      store.owned = ['T9'];
+      final m = StoreManager(entitlements, store: store, hasStore: false, settleDelay: Duration.zero);
+      await m.start();
+      expect(store.restores, 0);
+      expect(entitlements.isPremium, isFalse);
+      expect(m.productStatus, ProductStatus.unavailable);
+    });
+
     test('nothing owned: free, price ready', () async {
       final m = manager();
       await m.start();
