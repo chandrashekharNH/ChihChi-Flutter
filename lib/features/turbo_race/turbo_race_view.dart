@@ -117,6 +117,9 @@ class _TurboRaceViewState extends State<TurboRaceView> with WidgetsBindingObserv
   Widget build(BuildContext context) {
     final vm = _vm;
     final language = _appState.language;
+    // A TV car drives by itself (TurboRemoteControls), so a lifted touch from an air-mouse remote
+    // or a mouse must not stop it: nothing on a remote could start it again.
+    final keepsDriving = DeviceProfile.of(context).isTv;
     return Scaffold(
       backgroundColor: Colors.black,
       body: vm == null
@@ -140,11 +143,11 @@ class _TurboRaceViewState extends State<TurboRaceView> with WidgetsBindingObserv
                   },
                   onPointerMove: (e) => vm.setSteer((e.position.dx - _steerStart) / 70),
                   onPointerUp: (_) {
-                    vm.setHolding(false);
+                    vm.setHolding(keepsDriving);
                     vm.setSteer(0);
                   },
                   onPointerCancel: (_) {
-                    vm.setHolding(false);
+                    vm.setHolding(keepsDriving);
                     vm.setSteer(0);
                   },
                   child: GameView(key: ObjectKey(vm), scene: vm.scene),

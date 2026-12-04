@@ -118,7 +118,5 @@ pause/resume), character studio, parent gate, dashboard, parent settings.
 - Google Play Console: add the Android TV form factor, upload the TV banner and screenshots, and opt
   in to TV distribution; Google reviews TV quality separately. Art and step-by-step checklist are in
   `docs/store/android-tv/` (designed 320×180 launcher banner and 1280×720 Play banner done 2026-12-04).
-- Recheck Turbo Race on a TV emulator nobody else is using: one unconfirmed “Hold to drive!” stop
-  (see `docs/store/android-tv/README.md`).
 - Wording that mentions AR Explorer / My Photo puzzles in the Full Adventure description is shown on
   TV too (translated text, left as is).

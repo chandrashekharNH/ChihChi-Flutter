@@ -42,9 +42,8 @@ Screenshots were taken on the `Google_TV_1080p` emulator from a release build:
 
 - Real-device pass on a Google TV / Android TV box (the BRAVIA 2015 is Android 8 and is not a
   Google TV), and a physical game controller.
-- Turbo Race on TV: during screenshot capture (2026-12-04) the car once slowed to 0 and showed
-  “Hold to drive!”, which should never happen on TV. Another app's `flutter run` was using the same
-  emulator at the time and may have sent touches, so it is unconfirmed. Check a full race
-  on an emulator nobody else is using.
+- Turbo Race on TV (fixed 2026-12-04): a lifted touch (air-mouse remote, mouse) used to stop the
+  self-driving car with “Hold to drive!”, and nothing on a remote could restart it, not even after
+  pause → Keep Racing. On a TV a lifted touch now keeps the car driving.
 - The Full Adventure description still mentions AR Explorer / My Photo puzzles, which TVs don't
   show (translated text, left as is).
