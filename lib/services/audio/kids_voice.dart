@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show Platform;
+import '../../core/platform/app_platform.dart';
 import 'dart:math' as math;
 
 import 'package:flutter_tts/flutter_tts.dart';
@@ -128,7 +128,7 @@ class KidsVoice {
     if (_ready) return;
     _ready = true;
     try {
-      if (Platform.isIOS) {
+      if (AppPlatform.isIOS) {
         await tts.setSharedInstance(true);
         await tts.setIosAudioCategory(IosTextToSpeechAudioCategory.ambient,
             [IosTextToSpeechAudioCategoryOptions.mixWithOthers], IosTextToSpeechAudioMode.defaultMode);

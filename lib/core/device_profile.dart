@@ -1,8 +1,8 @@
-import 'dart:io' show Platform;
-
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
+
+import 'platform/app_platform.dart';
 
 /// What kind of device ChihChi runs on, and so which features it can offer.
 /// Read once at start-up; screens ask `supportsCamera` / `supportsMicrophone`, not `isTv`,
@@ -23,10 +23,14 @@ class DeviceProfile {
   final bool isLowPower;
 
   /// AR Explorer, My Photo Puzzle and "From my photo" need a camera the child can point.
-  bool get supportsCamera => !isTv;
+  /// Never in the web app (Samsung/LG TVs).
+  bool get supportsCamera => !isTv && !AppPlatform.isWeb;
 
   /// Recording the child's name needs a microphone.
-  bool get supportsMicrophone => !isTv;
+  bool get supportsMicrophone => !isTv && !AppPlatform.isWeb;
+
+  /// The Full Adventure purchase. Not in the web app (Samsung/LG TVs): those get the free levels only.
+  bool get supportsPurchase => !AppPlatform.isWeb;
 
   /// The profile provided at the top of the app; a handheld where none is provided (tests, previews).
   static DeviceProfile of(BuildContext context) {
@@ -39,7 +43,7 @@ class DeviceProfile {
 
   /// The Android version (API level), or 0 elsewhere / when unknown.
   static Future<int> androidSdk() async {
-    if (!Platform.isAndroid) return 0;
+    if (!AppPlatform.isAndroid) return 0;
     try {
       return await _channel.invokeMethod<int>('sdkInt') ?? 0;
     } on PlatformException {
@@ -51,7 +55,7 @@ class DeviceProfile {
 
   /// Asks Android whether this is a TV. Any other platform, or any failure, is a handheld.
   static Future<DeviceProfile> load() async {
-    if (!Platform.isAndroid) return handheld;
+    if (!AppPlatform.isAndroid) return handheld;
     try {
       final isTv = await _channel.invokeMethod<bool>('isTv') ?? false;
       if (!isTv) return handheld;

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_state.dart';
+import '../../core/device_profile.dart';
 import '../../core/store/entitlement_manager.dart';
 import '../../core/store/free_uses.dart';
 import '../../core/store/premium_access.dart';
@@ -89,6 +90,8 @@ class _FullAdventureUnlockFlowState extends State<FullAdventureUnlockFlow> {
   Widget _card(BuildContext context) {
     final appState = context.watch<AppState>();
     final language = appState.language;
+    // No purchase in the web app (Samsung/LG TVs): the card celebrates and lets the child play on.
+    final canBuy = DeviceProfile.of(context).supportsPurchase;
     final headline = widget.usedFreeUses
         ? StoreText.usedFreeUses(FreeUses.limit)
         : widget.freeLevelsDone
@@ -114,10 +117,12 @@ class _FullAdventureUnlockFlowState extends State<FullAdventureUnlockFlow> {
               const SizedBox(height: 22),
               Text(headline.resolve(language), textAlign: TextAlign.center, style: kid(28, color: Colors.white)),
               const SizedBox(height: 22),
+              if (canBuy)
               Text(StoreText.askGrownUp.resolve(language),
                   textAlign: TextAlign.center,
                   style: kid(19, weight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.9))),
               const Spacer(),
+              if (canBuy)
               Semantics(
                 button: true,
                 child: TvTappable(

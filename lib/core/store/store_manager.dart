@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show Platform;
+import '../platform/app_platform.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -46,7 +46,7 @@ class StoreManager extends ChangeNotifier {
     bool? syncsAppStore,
     this.settleDelay = const Duration(seconds: 2),
   })  : _storeOverride = store,
-        _appStoreSync = (syncsAppStore ?? Platform.isIOS) ? (appStoreSync ?? _syncAppStore) : null;
+        _appStoreSync = (syncsAppStore ?? AppPlatform.isIOS) ? (appStoreSync ?? _syncAppStore) : null;
 
   final EntitlementManager entitlements;
   final InAppPurchase? _storeOverride;
@@ -79,6 +79,13 @@ class StoreManager extends ChangeNotifier {
 
   /// Starts listening for purchases and checks what is owned. Call once at launch.
   Future<void> start() async {
+    // The web app (Samsung/LG TVs) has no store: free levels only.
+    if (AppPlatform.isWeb && _storeOverride == null) {
+      productStatus = ProductStatus.unavailable;
+      entitlements.settleWithoutAnswer();
+      notifyListeners();
+      return;
+    }
     try {
       _updates ??= _store.purchaseStream.listen(_handle, onError: (_) {});
       // A store that never answers (no Google account, no network) must not leave the price

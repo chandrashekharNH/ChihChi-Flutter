@@ -5,6 +5,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:record/record.dart';
 
+import '../../core/platform/app_platform.dart';
 import '../progress/child_profile_files.dart';
 
 /// The child saying their own name: one short clip per child, kept only on this device, never
@@ -14,9 +15,11 @@ class ChildNameVoice {
 
   static File file([Directory? directory]) => File('${(directory ?? ChildProfileFiles.activeDirectory).path}/$fileName');
 
-  static bool hasSavedVoice([Directory? directory]) => file(directory).existsSync();
+  /// Never on the web (Samsung/LG TVs): no microphone, so no recording.
+  static bool hasSavedVoice([Directory? directory]) => !AppPlatform.isWeb && file(directory).existsSync();
 
   static String? savedClipPath([Directory? directory]) {
+    if (AppPlatform.isWeb) return null;
     final f = file(directory);
     return f.existsSync() ? f.path : null;
   }
@@ -30,6 +33,7 @@ class ChildNameVoice {
   }
 
   static Future<void> delete([Directory? directory]) async {
+    if (AppPlatform.isWeb) return;
     try {
       await file(directory).delete();
     } catch (_) {}

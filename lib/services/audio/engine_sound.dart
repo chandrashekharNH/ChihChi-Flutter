@@ -50,7 +50,7 @@ class EngineSound {
     final next = _players[_current];
     next
         .setReleaseMode(ReleaseMode.loop)
-        .then((_) => next.play(DeviceFileSource(path), volume: 0.35, mode: PlayerMode.lowLatency))
+        .then((_) => next.play(SoundFiles.source(path), volume: 0.35, mode: PlayerMode.lowLatency))
         .then((_) => old.stop())
         .catchError((_) {});
   }

@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 /// Android before 13 (including most TVs) is missing newer emoji such as 🧩, which then show as
 /// empty boxes — and the games draw their pictures with emoji. There the app uses the bundled
 /// Noto Color Emoji (the same design as Android's own). iPhone, iPad and newer Android keep their
-/// built-in emoji, so they look exactly as before.
+/// built-in emoji, so they look exactly as before. The web app always uses the bundled font.
 abstract final class EmojiFont {
   static const family = 'NotoColorEmoji';
 
@@ -18,10 +18,12 @@ abstract final class EmojiFont {
   /// Font fallbacks to add after the text fonts: the bundled emoji font when it is in use.
   /// Android's default text font comes first, so letters keep the system font and weight (once a
   /// listed font is found, the system's own default is no longer used for the rest).
-  static List<String> get fallback => _bundled ? const ['sans-serif', family] : const [];
+  static List<String> get fallback => _bundled ? (kIsWeb ? const [family] : const ['sans-serif', family]) : const [];
 
   static void configure({required bool isAndroid, required int androidSdk}) {
-    _bundled = isAndroid && androidSdk > 0 && androidSdk < 33;
+    // The web app (Samsung/LG TVs) too: the browser engine would otherwise download emoji from
+    // the internet while the screen is already showing, leaving boxes until it arrives.
+    _bundled = kIsWeb || (isAndroid && androidSdk > 0 && androidSdk < 33);
     if (_bundled) {
       LicenseRegistry.addLicense(() async* {
         final text = await rootBundle.loadString('assets/fonts/NotoColorEmoji-LICENSE.txt');

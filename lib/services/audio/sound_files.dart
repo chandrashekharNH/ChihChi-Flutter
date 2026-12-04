@@ -1,22 +1,20 @@
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
-import 'package:path_provider/path_provider.dart';
 
+import 'sound_store_io.dart' if (dart.library.js_interop) 'sound_store_web.dart' as host;
 import 'wav.dart';
 
 /// Generated sounds are written once as WAV files in the app's temporary folder, because the
-/// players on both platforms play files most reliably.
+/// players on both platforms play files most reliably. In a web browser (Samsung/LG TVs) they are
+/// kept in memory instead.
 class SoundFiles {
-  static Directory? _folder;
+  /// Returns where the sound was kept; play it with [source].
+  static Future<String> write(String name, Float32List samples, int sampleRate) =>
+      host.store(name, wavBytes(samples, sampleRate));
 
-  static Future<String> write(String name, Float32List samples, int sampleRate) async {
-    _folder ??= await Directory('${(await getTemporaryDirectory()).path}/chihchi_sounds').create(recursive: true);
-    final file = File('${_folder!.path}/$name.wav');
-    await file.writeAsBytes(wavBytes(samples, sampleRate), flush: true);
-    return file.path;
-  }
+  /// The player source for something [write] kept.
+  static Source source(String stored) => host.source(stored);
 
   /// ChihChi's sounds play alongside other apps' audio and respect the silent switch, as on iOS.
   static Future<void> configureOnce() async {

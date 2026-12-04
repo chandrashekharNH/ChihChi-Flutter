@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show Platform;
+import 'core/platform/app_platform.dart';
 
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
@@ -31,7 +31,7 @@ import 'services/update/app_update_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  ParentPlatformText.configure(android: Platform.isAndroid);
+  ParentPlatformText.configure(android: AppPlatform.isAndroid);
   PlayerCharacterStore.defaultRenderer = CharacterPortrait.render;
   await Future.wait([
     AppTextCatalog.load(),
@@ -43,7 +43,7 @@ Future<void> main() async {
   final progress = ProgressService();
   await progress.load();
   final device = await DeviceProfile.load();
-  EmojiFont.configure(isAndroid: Platform.isAndroid, androidSdk: await DeviceProfile.androidSdk());
+  EmojiFont.configure(isAndroid: AppPlatform.isAndroid, androidSdk: await DeviceProfile.androidSdk());
   // A TV has no touchscreen: always show which button the remote is on.
   if (device.isTv) FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
   final appState = AppState();

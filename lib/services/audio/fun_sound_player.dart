@@ -37,7 +37,7 @@ class FunSoundPlayer {
     if (path == null) return;
     final player = _players[_next];
     _next = (_next + 1) % _players.length;
-    player.stop().then((_) => player.play(DeviceFileSource(path), volume: 0.9, mode: PlayerMode.lowLatency)).catchError((_) {});
+    player.stop().then((_) => player.play(SoundFiles.source(path), volume: 0.9, mode: PlayerMode.lowLatency)).catchError((_) {});
   }
 
   void stop() {

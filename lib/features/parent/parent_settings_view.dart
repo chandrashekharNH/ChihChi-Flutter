@@ -54,6 +54,7 @@ class ParentSettingsView extends StatelessWidget {
           onTap: onTap,
         );
     return ParentPage(title: ParentText.parentSettings.resolve(language), children: [
+      if (DeviceProfile.of(context).supportsPurchase)
       ParentSection(
         footer: (entitlements.isPremium
                 ? StoreText.unlockedHere

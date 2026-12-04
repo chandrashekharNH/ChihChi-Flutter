@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../services/progress/child_profile_files.dart';
 import 'turbo_race_content.dart';
-import '../../data/storage/safe_write.dart';
+import '../../data/storage/saved_file.dart';
 
 /// A race's best result so far.
 class TurboRaceResult {
@@ -83,11 +83,11 @@ class TurboRaceProgress {
 
 class TurboRaceProgressStore extends ChangeNotifier {
   TurboRaceProgressStore({Directory? directory})
-      : _file = File('${(directory ?? ChildProfileFiles.activeDirectory).path}/turbo-race-progress.json') {
+      : _file = SavedFile('${directory?.path ?? ChildProfileFiles.activePath}/turbo-race-progress.json') {
     progress = _load(_file);
   }
 
-  final File _file;
+  final SavedFile _file;
   late TurboRaceProgress progress;
 
   /// Keeps the best of each measure, so a slower replay never loses a star or a best time.
@@ -113,17 +113,16 @@ class TurboRaceProgressStore extends ChangeNotifier {
     change(progress);
     notifyListeners();
     try {
-      _file.parent.createSync(recursive: true);
-      writeStringSafelySync(_file, jsonEncode(progress.toJson()));
+      _file.writeSafelySync(jsonEncode(progress.toJson()));
     } catch (_) {
       // Progress stays in memory for this session; the game keeps working.
     }
   }
 
-  static TurboRaceProgress _load(File file) {
+  static TurboRaceProgress _load(SavedFile file) {
     try {
       if (!file.existsSync()) return TurboRaceProgress();
-      final decoded = jsonDecode(file.readAsStringSync());
+      final decoded = jsonDecode(file.readSync());
       return decoded is Map<String, dynamic> ? TurboRaceProgress.fromJson(decoded) : TurboRaceProgress();
     } catch (_) {
       return TurboRaceProgress();

@@ -23,15 +23,27 @@ Game rules, content, translations and the TV remote UI from the Android TV work 
 - Add the `web/` platform to the Flutter project.
 - **Platform checks:** one small helper (`AppPlatform.isAndroid/isIOS/isWeb`) that is safe on web; the
   8 files that ask `Platform.isAndroid` etc. use it instead (they crash in a browser today).
-- **Saved data:** a `KeyValueFiles` storage interface. Phones/Android TV keep today's files and safe
-  atomic writes; web stores the same JSON in browser storage (shared_preferences → localStorage).
+- **Saved data:** `SavedFile` (`lib/data/storage/`). Phones/Android TV keep today's files and safe
+  atomic writes; web keeps the same JSON under the same path as a `localStorage` key
+  (`ChihChi/profiles.json`, `ChihChi/Profiles/<id>/turbo-race-progress.json`, …).
   Used by progress, child profiles, Turbo Race and AR progress, and the character store.
-- **Sounds:** generated sounds play from memory on web (audioplayers `BytesSource`) instead of temp
-  files.
+- **Sounds:** generated sounds are kept in memory on web and played from a `blob:` address
+  (`sound_store_web.dart`) instead of temp files.
+- **Scenery random numbers:** the 64-bit seeded sequence didn't compile for the web; it now uses
+  `BigInt` and gives exactly the same numbers as before (tested on the VM and in Chrome).
+- **Emoji:** the web app always uses the bundled Noto Color Emoji (the browser engine otherwise
+  downloads emoji while the screen shows, leaving boxes).
 - **Hidden on web, as on Android TV:** camera, photo, microphone and location features (AR/World
   Explorer, My Photo Puzzle, character photo, name recording), the Full Adventure store, in-app
   update checks.
 - Speech: flutter_tts has a web version (browser speech); check voices on each TV.
+- **No purchase on web:** `DeviceProfile.supportsPurchase`; the store doesn't start, Parent Settings
+  has no Full Adventure row, and the "you finished the free levels" card only celebrates.
+
+**Done 2026-12-04:** runs in desktop Chrome: first run (name), Home, saved progress survives a
+reload, Catch Letter route map, story and game. Phones unchanged (tests, Android build).
+Still to check: the app's text font (Roboto) is downloaded by Flutter web at start; bundle it if a
+TV without internet shows no text.
 
 ### 2. TV detection and remote on web
 - `DeviceProfile.isTv` on web: true when the browser is a Samsung (`Tizen`) or LG (`Web0S`) TV, or

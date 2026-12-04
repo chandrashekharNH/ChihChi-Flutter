@@ -1,11 +1,11 @@
-import 'dart:io' show Platform;
+import '../../core/platform/app_platform.dart';
 
 import '../../core/localization/localized.dart';
 
 /// Text for the Full Adventure screens, in every app language. Lines that name Apple have a
 /// Google Play version on Android (these are new lines, so they show in English until translated).
 class StoreText {
-  static bool get _android => Platform.isAndroid;
+  static bool get _android => AppPlatform.isAndroid;
 
   // Child-facing card (no prices, no payment buttons)
   static Localized completedFree(int count) => L('Amazing! You completed your first {0} adventures!', args: [count]);
@@ -61,7 +61,7 @@ class StoreLinks {
   static final privacyPolicy = Uri.parse('https://chandrashekharnh.github.io/chihchi-site/privacy.html');
 
   /// Apple's standard licence agreement on iOS; Google Play's terms on Android.
-  static Uri get termsOfUse => Platform.isAndroid
+  static Uri get termsOfUse => AppPlatform.isAndroid
       ? Uri.parse('https://play.google.com/about/play-terms/')
       : Uri.parse('https://www.apple.com/legal/internet-services/itunes/dev/stdeula/');
 }

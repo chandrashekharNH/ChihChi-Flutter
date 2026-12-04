@@ -136,7 +136,7 @@ class AudioService extends ChangeNotifier {
     try {
       await player.setReleaseMode(ReleaseMode.loop);
       await player.setVolume(_musicVolume);
-      await player.play(DeviceFileSource(_loadedPath!));
+      await player.play(SoundFiles.source(_loadedPath!));
       _isPlaying = true;
     } catch (_) {}
   }

@@ -4,7 +4,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/platform/app_platform.dart';
 import '../../data/storage/player_progress.dart';
+import '../../data/storage/saved_file.dart';
 import '../../domain/models/app_language.dart';
 import '../../domain/models/home_game.dart';
 import '../../domain/models/play_session_record.dart';
@@ -61,10 +63,19 @@ class ProgressService extends ChangeNotifier implements CatchLetterProgressStori
 
   File get _file => _fileOverride ?? File('${ChildProfileFiles.baseDirectory.path}/profiles.json');
 
+  /// In a web browser (Samsung/LG TVs) the same JSON is kept in browser storage, see [SavedFile].
+  SavedFile get _webFile => SavedFile('${ChildProfileFiles.basePath}/profiles.json');
+
+  Future<String?> _readSaved() async {
+    if (AppPlatform.isWeb) return _webFile.existsSync() ? _webFile.readSync() : null;
+    return await _file.exists() ? await _file.readAsString() : null;
+  }
+
   Future<void> load() async {
     try {
-      if (await _file.exists()) {
-        final list = (jsonDecode(await _file.readAsString()) as List)
+      final saved = await _readSaved();
+      if (saved != null) {
+        final list = (jsonDecode(saved) as List)
             .map((j) => PlayerProgress.fromJson((j as Map).cast<String, dynamic>()))
             .toList()
           ..sort((a, b) => a.profileOrder.compareTo(b.profileOrder));
@@ -99,6 +110,7 @@ class ProgressService extends ChangeNotifier implements CatchLetterProgressStori
   /// system closing it, a TV running low on memory), the last complete save is still there —
   /// writing the file in place could leave it cut short, and a child's progress would be lost.
   Future<void> _write(String text) async {
+    if (AppPlatform.isWeb) return _webFile.writeSafelySync(text);
     final file = _file;
     await file.parent.create(recursive: true);
     final temporary = File('${file.path}.saving');

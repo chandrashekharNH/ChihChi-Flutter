@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../../services/progress/child_profile_files.dart';
 import 'ar_explorer_mission.dart';
 import 'ar_explorer_world_content.dart';
-import '../../data/storage/safe_write.dart';
+import '../../data/storage/saved_file.dart';
 
 /// Everything AR Explorer remembers, saved as one small JSON file on this device (next to the
 /// child's name recording). Kept apart from `PlayerProgress`. Stars still go to the shared reward
@@ -106,16 +106,16 @@ class ARExplorerProgress {
 
 class ARExplorerProgressStore extends ChangeNotifier {
   ARExplorerProgressStore({Directory? directory})
-      : _file = File('${(directory ?? ChildProfileFiles.activeDirectory).path}/ar-explorer-progress.json') {
+      : _file = SavedFile('${directory?.path ?? ChildProfileFiles.activePath}/ar-explorer-progress.json') {
     progress = _load(_file);
   }
 
-  final File _file;
+  final SavedFile _file;
   late ARExplorerProgress progress;
 
   /// Read-only snapshot for screens that only display progress (e.g. the Parent Zone).
   static ARExplorerProgress snapshot({Directory? directory}) =>
-      _load(File('${(directory ?? ChildProfileFiles.activeDirectory).path}/ar-explorer-progress.json'));
+      _load(SavedFile('${directory?.path ?? ChildProfileFiles.activePath}/ar-explorer-progress.json'));
 
   void finishLevel(int number, int stars) => _update((p) {
         final s = stars.clamp(1, 3);
@@ -172,17 +172,16 @@ class ARExplorerProgressStore extends ChangeNotifier {
 
   void _write() {
     try {
-      _file.parent.createSync(recursive: true);
-      writeStringSafelySync(_file, jsonEncode(progress.toJson()));
+      _file.writeSafelySync(jsonEncode(progress.toJson()));
     } catch (_) {
       // Progress stays in memory for this session; the game keeps working.
     }
   }
 
-  static ARExplorerProgress _load(File file) {
+  static ARExplorerProgress _load(SavedFile file) {
     try {
       if (!file.existsSync()) return ARExplorerProgress();
-      return ARExplorerProgress.fromJson((jsonDecode(file.readAsStringSync()) as Map).cast<String, dynamic>());
+      return ARExplorerProgress.fromJson((jsonDecode(file.readSync()) as Map).cast<String, dynamic>());
     } catch (_) {
       return ARExplorerProgress();
     }
