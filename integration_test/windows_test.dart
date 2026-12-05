@@ -126,6 +126,7 @@ void main() {
     await wait(tester, 3);
     await shot(tester, '09_parent_dashboard');
 
+    await tester.scrollUntilVisible(find.text('Parent Settings'), 300, scrollable: find.byType(Scrollable).first);
     await tap(tester, find.text('Parent Settings'));
     await wait(tester, 2);
     await shot(tester, '10_parent_settings');
@@ -133,7 +134,8 @@ void main() {
 
     await tap(tester, find.text('Privacy & Data'));
     await wait(tester, 2);
-    await tester.drag(find.byType(Scrollable).last, const Offset(0, -2000));
+    await tester.scrollUntilVisible(find.textContaining('Photos taken or chosen'), 300,
+        scrollable: find.byType(Scrollable).last);
     await wait(tester, 1);
     await shot(tester, '11_privacy');
     expect(find.text('Works fully offline. No personal data is sent'), findsOneWidget);
