@@ -194,6 +194,7 @@ class ParentPlatformText {
   static bool _isAmazon = false;
   static bool _isAppleTv = false;
   static bool _isTv = false;
+  static bool _isWindows = false;
 
   /// The web app in an ordinary browser (a computer, phone or tablet), not on a Samsung/LG TV.
   static bool get _isBrowser => _isWeb && !_isTv;
@@ -201,7 +202,13 @@ class ParentPlatformText {
   /// Set once at start-up from `Platform.isAndroid`, whether this is the web (TV) app, and whether
   /// this is an Amazon device (Fire TV / Fire tablet: no Google Play, no purchase).
   static void configure(
-      {required bool android, bool web = false, bool tv = true, bool amazon = false, bool appleTv = false}) {
+      {required bool android,
+      bool web = false,
+      bool windows = false,
+      bool tv = true,
+      bool amazon = false,
+      bool appleTv = false}) {
+    _isWindows = windows;
     _isTv = tv;
     _isAndroid = android;
     _isWeb = web;
@@ -209,7 +216,9 @@ class ParentPlatformText {
     _isAppleTv = appleTv;
   }
 
-  static Localized get noInternet => _isBrowser
+  static Localized get noInternet => _isWindows
+      ? L("Works fully offline. No personal data is sent")
+      : _isBrowser
       ? L("ChihChi runs in this web browser and keeps progress only in this browser. The internet is used to load ChihChi and, for some languages such as Hindi, Arabic or Chinese, their letters (font) from Google Fonts. No personal data is sent")
       : _isWeb
       ? L("Works offline. The internet is only used to fetch the letters (font) for some languages, such as Hindi, Arabic or Chinese, from Google Fonts the first time they are shown. No personal data is sent")
@@ -219,7 +228,9 @@ class ParentPlatformText {
       ? L("Works fully offline. The internet is only used, when a grown-up chooses, to buy or restore Full Adventure through Google Play. No personal data is sent")
       : ParentText.noInternet;
 
-  static Localized voiceMissing(String name) => _isBrowser
+  static Localized voiceMissing(String name) => _isWindows
+      ? L("No {0} voice is installed on this computer, so {0} cannot be spoken properly. Add one in Windows Settings › Time & language › Speech › Manage voices › Add voices.", args: [name])
+      : _isBrowser
       ? L("No {0} voice is available in this browser, so {0} cannot be spoken properly. Some computers and phones can add voices in their own settings (look for Text-to-speech or Spoken Content).", args: [name])
       : _isWeb
       ? L("No {0} voice is available on this TV, so {0} cannot be spoken properly. Some TVs can add voices in their own settings (look for Text-to-speech).", args: [name])
@@ -231,7 +242,9 @@ class ParentPlatformText {
       ? L("No {0} voice is installed on this phone, so {0} cannot be spoken properly. Install one in the phone's Settings: Text-to-speech output › Speech engine › Install voice data › {0}.", args: [name])
       : ParentText.voiceMissing(name);
 
-  static Localized get voiceTip => _isBrowser
+  static Localized get voiceTip => _isWindows
+      ? L("This is the computer's built-in voice, which can sound robotic. Clearer voices can be added in Windows Settings › Time & language › Speech › Manage voices. ChihChi uses the best voice installed, with no other change needed.")
+      : _isBrowser
       ? L("This is the browser's built-in voice, which can sound robotic. Other browsers, or the device's own speech settings, may offer clearer voices. ChihChi uses the best voice available, with no other change needed.")
       : _isWeb
       ? L("This is the TV's built-in voice, which can sound robotic. Some TVs offer clearer voices in their own settings (look for Text-to-speech). ChihChi uses the best voice available, with no other change needed.")
@@ -243,7 +256,9 @@ class ParentPlatformText {
       ? L("This voice can sound robotic. For a clearer, more natural voice, install a higher-quality voice for this language in the phone's Settings: Text-to-speech output › Speech engine › Install voice data. ChihChi uses the best voice installed, with no other change needed.")
       : ParentText.voiceTip;
 
-  static Localized get voiceGood => _isBrowser
+  static Localized get voiceGood => _isWindows
+      ? L('ChihChi is using a natural voice installed on this computer.')
+      : _isBrowser
       ? L('ChihChi is using a natural voice in this browser.')
       : _isWeb
       ? L('ChihChi is using a natural voice on this TV.')

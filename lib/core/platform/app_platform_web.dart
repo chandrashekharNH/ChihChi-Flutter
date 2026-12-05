@@ -4,6 +4,7 @@ const isWeb = true;
 const isAndroid = false;
 const isIOS = false;
 const isAppleTv = false;
+const isWindows = false;
 
 @JS('navigator.userAgent')
 external String get _userAgent;

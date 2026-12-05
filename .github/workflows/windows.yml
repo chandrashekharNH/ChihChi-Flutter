@@ -1,0 +1,40 @@
+# Builds and tests the Windows app on GitHub's Windows machines (no Windows PC needed).
+# Artifacts: the app folder (ChihChi-windows) and the walk-through screenshots (windows-screenshots).
+name: Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows]
+    paths: ['lib/**', 'windows/**', 'integration_test/windows_test.dart', 'pubspec.*', '.github/workflows/windows.yml']
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.8
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Unit and widget tests
+        run: flutter test
+      - name: Build
+        run: flutter build windows --release
+      - name: Walk through the app
+        env:
+          SHOT_DIR: ${{ github.workspace }}\shots
+        run: flutter test integration_test/windows_test.dart -d windows
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screenshots
+          path: shots
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChihChi-windows
+          path: build/windows/x64/runner/Release

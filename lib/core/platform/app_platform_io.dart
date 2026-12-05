@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 const isWeb = false;
 bool get isAndroid => Platform.isAndroid;
 bool get isIOS => Platform.isIOS;
+bool get isWindows => Platform.isWindows;
 
 /// Apple TV, built with the flutter-tvos tool (its Dart VM reports "tvos"; `Platform.isIOS` is also
 /// true there).

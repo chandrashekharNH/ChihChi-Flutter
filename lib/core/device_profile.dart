@@ -34,16 +34,20 @@ class DeviceProfile {
   static const _store = String.fromEnvironment('CHIHCHI_STORE');
   static bool get isAmazonBuild => _store == 'amazon';
 
+  /// Like the web app, the Windows app has no camera or microphone features (Google ML Kit and the
+  /// camera plugin have no Windows version) and no purchase (no store plugin): free levels only.
+  static bool get _webOrWindows => AppPlatform.isWeb || AppPlatform.isWindows;
+
   /// AR Explorer, My Photo Puzzle and "From my photo" need a camera the child can point.
-  /// Never in the web app (Samsung/LG TVs).
-  bool get supportsCamera => !isTv && !AppPlatform.isWeb;
+  /// Never in the web app (Samsung/LG TVs) or on Windows.
+  bool get supportsCamera => !isTv && !_webOrWindows;
 
   /// Recording the child's name needs a microphone.
-  bool get supportsMicrophone => !isTv && !AppPlatform.isWeb;
+  bool get supportsMicrophone => !isTv && !_webOrWindows;
 
   /// The Full Adventure purchase (App Store / Google Play). Not in the web app (Samsung/LG TVs), on
-  /// Amazon devices or on Apple TV: those get the free levels only.
-  bool get supportsPurchase => !AppPlatform.isWeb && !isAmazon && !isAppleTv;
+  /// Windows, on Amazon devices or on Apple TV: those get the free levels only.
+  bool get supportsPurchase => !_webOrWindows && !isAmazon && !isAppleTv;
 
   /// The profile provided at the top of the app; a handheld where none is provided (tests, previews).
   static DeviceProfile of(BuildContext context) {

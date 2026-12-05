@@ -26,6 +26,8 @@ class LanguageLocationService {
   /// apps, so there the phone's own settings decide the order.
   static bool shouldAsk(LanguageSignals signals) {
     if (defaultTargetPlatform == TargetPlatform.android) return false;
+    // Windows has no address lookup (geocoding plugin), so the state could not be found anyway.
+    if (defaultTargetPlatform == TargetPlatform.windows) return false;
     if (signals.indianState != null || !(signals.region == null || signals.region == 'IN')) return false;
     final indian = LanguageGeography.indianLanguages.toSet();
     final phone = signals.preferredLanguages.map((l) => l.split(RegExp('[-_]')).first);

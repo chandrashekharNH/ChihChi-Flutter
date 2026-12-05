@@ -18,12 +18,17 @@ abstract final class EmojiFont {
   /// Font fallbacks to add after the text fonts: the bundled emoji font when it is in use.
   /// Android's default text font comes first, so letters keep the system font and weight (once a
   /// listed font is found, the system's own default is no longer used for the rest).
-  static List<String> get fallback => _bundled ? (kIsWeb ? const [family] : const ['sans-serif', family]) : const [];
+  static List<String> get fallback =>
+      _bundled ? (kIsWeb || _windows ? const [family] : const ['sans-serif', family]) : const [];
 
-  static void configure({required bool isAndroid, required int androidSdk}) {
+  static bool _windows = false;
+
+  static void configure({required bool isAndroid, required int androidSdk, bool isWindows = false}) {
+    // Windows too: Windows 10's own emoji are older and look different from the rest of ChihChi's.
+    _windows = isWindows;
     // The web app (Samsung/LG TVs) too: the browser engine would otherwise download emoji from
     // the internet while the screen is already showing, leaving boxes until it arrives.
-    _bundled = kIsWeb || (isAndroid && androidSdk > 0 && androidSdk < 33);
+    _bundled = kIsWeb || isWindows || (isAndroid && androidSdk > 0 && androidSdk < 33);
     if (_bundled) {
       LicenseRegistry.addLicense(() async* {
         final text = await rootBundle.loadString('assets/fonts/NotoColorEmoji-LICENSE.txt');

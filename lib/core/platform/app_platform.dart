@@ -13,6 +13,9 @@ abstract final class AppPlatform {
   /// Apple TV (tvOS). `isIOS` is true there as well.
   static bool get isAppleTv => host.isAppleTv;
 
+  /// The Windows desktop app.
+  static bool get isWindows => host.isWindows;
+
   /// The web app running on a Samsung or LG TV (or opened with `?tv=1` to test on a computer).
   static bool get isTvBrowser => host.isTvBrowser;
 
