@@ -24,10 +24,30 @@ jobs:
         run: flutter test
       - name: Build
         run: flutter build windows --release
+      - name: Launch the built app and take a desktop screenshot
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $app = Start-Process -FilePath build\windows\x64\runner\Release\ChihChi.exe -PassThru
+          Start-Sleep -Seconds 25
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("shots\00_release_launch.png")
+          if ($app.HasExited) {
+            Write-Host "ChihChi exited with code $($app.ExitCode)"
+            Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-2)} -ErrorAction SilentlyContinue |
+              Where-Object { $_.Message -match 'ChihChi' } | Select-Object -First 5 | Format-List TimeCreated, Id, Message
+            exit 1
+          }
+          Write-Host "ChihChi is running (pid $($app.Id))"
+          Stop-Process -Id $app.Id
       - name: Walk through the app
+        timeout-minutes: 20
         env:
           SHOT_DIR: ${{ github.workspace }}\shots
-        run: flutter test integration_test/windows_test.dart -d windows
+        run: flutter drive --driver=test_driver/integration_test.dart --target=integration_test/windows_test.dart -d windows
       - uses: actions/upload-artifact@v4
         if: always()
         with:
