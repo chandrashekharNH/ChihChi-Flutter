@@ -31,8 +31,25 @@
 
   <title>ChihChi</title>
   <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#22993d">
+  <style>
+    html, body { margin: 0; height: 100%; background: #22993d; }
+    /* Shown while the app loads (a few seconds the first time), then removed. */
+    #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 18px; color: #fff; font: 600 22px system-ui, sans-serif; }
+    #loading img { width: 112px; height: 112px; border-radius: 26px; animation: bob 1.2s ease-in-out infinite; }
+    @keyframes bob { 50% { transform: translateY(-10px); } }
+  </style>
 </head>
 <body>
+  <div id="loading"><img src="icons/Icon-192.png" alt=""><div>ChihChi</div></div>
+  <noscript><p style="color:#fff;text-align:center">ChihChi needs JavaScript turned on.</p></noscript>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('loading');
+      if (el) el.remove();
+    });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

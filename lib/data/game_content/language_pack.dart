@@ -53,16 +53,21 @@ class LanguagePack {
 
   static final Map<String, LanguagePack> _packs = {};
 
+  /// English, Kannada and Hindi have no pack. Not asked for at all, so the web app makes no failed
+  /// downloads for them.
+  static const _withoutPack = {'en', 'kn', 'hi'};
+
   /// Loads every pack once at start-up.
   static Future<void> loadAll() async {
     for (final language in AppLanguage.values) {
+      if (_withoutPack.contains(language.code)) continue;
       try {
         final text = await rootBundle.loadString('assets/language_packs/${language.code}.json');
         final json = jsonDecode(text) as Map<String, dynamic>;
         _packs[language.code] = LanguagePack(json['code'] as String,
             (json['letters'] as List).map((l) => PackLetter.fromJson((l as Map).cast<String, dynamic>())).toList());
       } catch (_) {
-        // English, Kannada and Hindi have no pack.
+        // A missing or broken pack: that language plays without one.
       }
     }
   }

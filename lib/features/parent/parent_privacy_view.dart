@@ -3,6 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../core/device_profile.dart';
 import '../../domain/models/home_game.dart';
 import '../../domain/models/ui_text.dart';
 import '../../services/progress/progress_service.dart';
@@ -18,12 +19,14 @@ class ParentPrivacyView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final language = context.watch<AppState>().language;
+    // Only what this device offers: TVs and the web app have no camera or microphone features.
+    final device = DeviceProfile.of(context);
     Widget bullet(String text, IconData icon) => ListTile(leading: Icon(icon), title: Text(text));
     return ParentPage(title: ParentText.privacyTitle.resolve(language), children: [
       ParentSection(children: [Padding(padding: const EdgeInsets.all(16), child: Text(ParentText.privacyIntro.resolve(language)))]),
       ParentSection(header: ParentText.privacyStoredHeader.resolve(language), children: [
         bullet(ParentText.storesName.resolve(language), Icons.person_outline),
-        bullet(ParentText.storesNameVoice.resolve(language), Icons.graphic_eq),
+        if (device.supportsMicrophone) bullet(ParentText.storesNameVoice.resolve(language), Icons.graphic_eq),
         bullet(ParentText.storesCharacter.resolve(language), Icons.face_retouching_natural),
         bullet(ParentText.storesProgress.resolve(language), Icons.star_border),
         bullet(ParentText.storesActivity.resolve(language), Icons.schedule),
@@ -36,10 +39,10 @@ class ParentPrivacyView extends StatelessWidget {
         bullet(ParentPlatformText.noInternet.resolve(language), Icons.wifi_off),
       ]),
       ParentSection(children: [
-        bullet(ParentText.cameraNote.resolve(language), Icons.photo_camera_outlined),
+        if (device.supportsCamera) bullet(ParentText.cameraNote.resolve(language), Icons.photo_camera_outlined),
         bullet(ParentText.photosNote.resolve(language), Icons.photo_outlined),
-        bullet(ParentText.characterPhotoNote.resolve(language), Icons.sentiment_satisfied_alt),
-        bullet(ParentText.deletingNote.resolve(language), Icons.delete_outline),
+        if (device.supportsCamera) bullet(ParentText.characterPhotoNote.resolve(language), Icons.sentiment_satisfied_alt),
+        bullet(ParentPlatformText.deletingNote.resolve(language), Icons.delete_outline),
       ]),
     ]);
   }
