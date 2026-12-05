@@ -1,9 +1,13 @@
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart';
+
 const isWeb = false;
 bool get isAndroid => Platform.isAndroid;
 bool get isIOS => Platform.isIOS;
-bool get isWindows => Platform.isWindows;
+/// Flutter's target platform rather than `Platform.isWindows`, so tests run on a Windows computer
+/// still behave like the phone they describe (and can ask for Windows explicitly).
+bool get isWindows => defaultTargetPlatform == TargetPlatform.windows;
 
 /// Apple TV, built with the flutter-tvos tool (its Dart VM reports "tvos"; `Platform.isIOS` is also
 /// true there).

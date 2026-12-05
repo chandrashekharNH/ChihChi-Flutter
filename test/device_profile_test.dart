@@ -1,4 +1,5 @@
 import 'package:chihchi/core/device_profile.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -7,6 +8,15 @@ void main() {
     expect(profile.isTv, isFalse);
     expect(profile.supportsCamera, isTrue);
     expect(profile.supportsMicrophone, isTrue);
+  });
+
+  test('Windows has no camera, microphone or purchase: free levels only', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    const computer = DeviceProfile.handheld;
+    expect(computer.supportsCamera, isFalse);
+    expect(computer.supportsMicrophone, isFalse);
+    expect(computer.supportsPurchase, isFalse);
   });
 
   test('a TV hides the camera and microphone features', () {
