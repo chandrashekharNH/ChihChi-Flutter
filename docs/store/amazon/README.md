@@ -67,5 +67,6 @@ Or use Amazon's **Live App Testing** in the developer console to send it to test
 ## Known limits
 - Vega OS Fire TV sticks are not supported (a Vega version would be a separate React Native app).
 - ML Kit fetches a small settings file from Google the first time the camera features are used (as
-  on Google Play); no pictures or personal data are sent.
+  on Google Play); no pictures or personal data are sent. ML Kit's usage and diagnostics logs are
+  switched off in AndroidManifest.xml (its upload backend is removed), so they never leave the device.
 - No Amazon In-App Purchasing yet: adding Full Adventure on Amazon would need Amazon's IAP SDK.
